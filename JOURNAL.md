@@ -21,4 +21,17 @@
   et exécution de `dist/hello.js` (affiche `42`).
 - **Remarque :** npm affiche un avertissement sur le script d'installation de `esbuild`,
   mais `tsx` fonctionne correctement → sans incidence.
-- **Prochaine étape :** créer le dépôt GitHub, relier le remote et pousser le premier commit.
+- **Fait :** dépôt GitHub `Andriantsoa24/assistant-compta-whatsapp` relié en `origin`,
+  premier commit poussé sur `main` (`30b1ae0`) avec la bonne identité.
+- **✅ Sprint 0 terminé.**
+
+## 2026-11-30 — Sprint 1
+
+- **Fait :** création de `src/config.ts` (dotenv + validation Zod de `PORT` et `HOST`)
+  et `src/server.ts` (instance Fastify avec logger, route `GET /health`, démarrage sécurisé).
+- **Fait :** suppression du fichier d'exercice `src/hello.ts`.
+- **Vérifications OK :** `typecheck`, `lint`, `build`, puis test HTTP réel :
+  `GET http://127.0.0.1:3000/health` → `{"status":"ok","time":"..."}`.
+- **Appris :** le premier `curl` a échoué car le serveur n'était pas encore prêt ;
+  il faut laisser un court instant après le démarrage avant de tester.
+- **Prochaine étape :** Sprint 2 — brancher le webhook Whapi.
