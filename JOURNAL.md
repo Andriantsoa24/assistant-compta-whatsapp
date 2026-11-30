@@ -50,3 +50,41 @@
 - **Appris :** sous PowerShell, `curl.exe -d '{...}'` déforme les guillemets JSON.
   Solution retenue : écrire le JSON dans un fichier temporaire puis `--data "@fichier"`.
 - **Prochaine étape :** Sprint 2b — brancher le vrai webhook Whapi via un tunnel.
+
+## 2026-11-30 — Sprint 2b (en attente)
+
+- **Blocage :** `GET /settings` sans token renvoie `404 {"error":"Service not found"}` sur Whapi,
+  mais `GET`/`PATCH /settings` avec token renvoie `400`. Diagnostic : le token récupéré par le
+  script ne faisait qu'**un seul caractère** → l'en-tête `Authorization` est mal formé.
+- **Cause probable :** collage dans `Read-Host -AsSecureString` sous PowerShell 5.1.
+- **Mitigation :** `scripts/set-whapi-webhook.ps1` lit maintenant le token depuis le
+  presse-papiers, affiche sa longueur et vérifie ses caractères (jamais le token lui-même).
+- **Décision :** on met le Sprint 2b de côté et on avance sur le Sprint 3 (indépendant).
+  À reprendre : relancer le tunnel Cloudflare, récupérer la nouvelle URL, relancer le script.
+- **Aucun impact** sur le serveur, la route webhook locale ni la base de données.
+
+## 2026-11-30 — Sprint 3 (PostgreSQL dans Docker)
+
+- **Fait :** création de `docker-compose.yml` : service `db` basé sur `postgres:16-alpine`,
+  conteneur `assistant-compta-db`, volume nommé `compta_pgdata`, healthcheck `pg_isready`,
+  port `5432:5432`.
+- **Fait :** création du `.env` local (ignoré par Git) avec
+  `DATABASE_URL=postgres://compta:compta@localhost:5432/compta`, et mise à jour de
+  `.env.example` (PORT, HOST, DATABASE_URL, WHAPI_TOKEN, OPENAI_API_KEY).
+- **Fait :** `docker compose up -d` → image PostgreSQL 16 téléchargée, conteneur démarré,
+  puis statut **healthy**.
+- **Vérifications OK :**
+  - `docker exec assistant-compta-db psql -U compta -d compta -c "SELECT version();"`
+    → `PostgreSQL 16.16 on x86_64-pc-linux-musl`
+  - `SELECT current_database(), current_user, now();` → `compta | compta | ...`
+  - port `5432` accessible depuis Windows.
+- **Fait :** scripts npm ajoutés : `db:up`, `db:down`, `db:logs`, `db:psql`.
+- **Appris :** `psql` n'a pas besoin d'être installé sur Windows : on l'exécute **dans** le
+  conteneur avec `docker exec ... psql`. C'est notre remplaçant de SQLTools.
+- **Appris :** `docker compose down` supprime le conteneur mais **garde** les données ;
+  seul `docker compose down -v` efface le volume (et donc la base).
+- **Sécurité :** `compta/compta` est réservé au développement local. Aucun mot de passe réel
+  ni clé API n'est commité.
+- **Prochaine étape :** Sprint 4 — schéma SQL (tables `users`, `transactions`) et connexion
+  de l'application à PostgreSQL.
+- **✅ Sprint 3 terminé.**
