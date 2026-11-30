@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { config } from './config';
+import webhookRoutes from './routes/webhook';
 
 const app = Fastify({ logger: true });
 
@@ -10,6 +11,7 @@ app.get('/health', async () => ({
 
 async function start(): Promise<void> {
   try {
+    await app.register(webhookRoutes);
     await app.listen({ port: config.PORT, host: config.HOST });
   } catch (error) {
     app.log.error(error);

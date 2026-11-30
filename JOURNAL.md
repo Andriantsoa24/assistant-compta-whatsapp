@@ -34,4 +34,19 @@
   `GET http://127.0.0.1:3000/health` → `{"status":"ok","time":"..."}`.
 - **Appris :** le premier `curl` a échoué car le serveur n'était pas encore prêt ;
   il faut laisser un court instant après le démarrage avant de tester.
-- **Prochaine étape :** Sprint 2 — brancher le webhook Whapi.
+- **✅ Sprint 1 terminé.**
+
+## 2026-11-30 — Sprint 2a (simulateur local du webhook)
+
+- **Fait :** création de `src/routes/webhook.ts` (`POST /webhooks/whapi`) et de
+  `src/services/message.ts` (`extractMessage`) qui gère un payload simple et un payload
+  imbriqué (`payload` / `message`). Enregistrement de la route dans `server.ts`.
+- **Fait :** la route logue le corps brut, normalise le message et renvoie un écho.
+  Si aucun texte n'est trouvé → réponse `400` avec un message d'erreur en français.
+- **Tests OK avec curl :**
+  - payload simple → `{"ok":true,"echo":"Bonjour test","phone":"261...","messageId":"msg_1"}`
+  - payload imbriqué → `{"ok":true,"echo":"Lasa 25000 solika",...}`
+  - sans texte → `400 {"ok":false,"error":"Texte du message introuvable dans le payload."}`
+- **Appris :** sous PowerShell, `curl.exe -d '{...}'` déforme les guillemets JSON.
+  Solution retenue : écrire le JSON dans un fichier temporaire puis `--data "@fichier"`.
+- **Prochaine étape :** Sprint 2b — brancher le vrai webhook Whapi via un tunnel.
