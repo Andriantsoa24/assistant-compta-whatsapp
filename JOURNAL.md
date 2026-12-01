@@ -88,3 +88,34 @@
 - **Prochaine étape :** Sprint 4 — schéma SQL (tables `users`, `transactions`) et connexion
   de l'application à PostgreSQL.
 - **✅ Sprint 3 terminé.**
+
+## 2026-12-01 — Sprint 4 (schéma SQL et connexion applicative)
+
+- **Fait :** création de `sql/001_init.sql` (ASCII uniquement, réexécutable grâce aux
+  `IF NOT EXISTS`) :
+  - table `users` : `id`, `phone` (unique), `language` (`mg`/`fr`), `created_at` ;
+  - table `transactions` : `user_id` (clé étrangère), `message_id` (unique), `kind`
+    (`expense`/`income`), `amount > 0`, `currency`, `category`, `description`, `raw_text`,
+    `status` (`pending`/`confirmed`/`cancelled`), `created_at`, `confirmed_at` ;
+  - index `idx_transactions_user_created`.
+- **Décision :** `status='pending'` par défaut. Aucune opération n'est considérée comme
+  enregistrée définitivement sans confirmation de l'utilisateur (exigence du projet).
+- **Fait :** ajout du pilote `pg` (+ `@types/pg` en dev), de `src/db.ts` (pool + `checkDatabase()`),
+  de `DATABASE_URL` dans la validation Zod, et de la route `GET /health/db` dans `server.ts`.
+- **Fait :** script `npm.cmd run db:migrate` : `docker cp` du fichier SQL vers le conteneur,
+  puis `psql -f`. Méthode choisie car PowerShell 5.1 ne gère pas la redirection `<` et écrit
+  du UTF-16 avec `Set-Content`.
+- **Vérifications OK :**
+  - `npm.cmd run db:migrate` → `CREATE TABLE`, `CREATE TABLE`, `CREATE INDEX` ;
+  - `\dt` → `transactions`, `users` ; `\d users` et `\d transactions` → colonnes, contraintes
+    et clé étrangère présentes ;
+  - `typecheck`, `lint`, `build` OK ;
+  - `GET /health` → `200 {"status":"ok",...}` et `GET /health/db` →
+    `200 {"ok":true,"time":"..."}`.
+- **Appris :** après modification du code, il faut **redémarrer** le serveur pour voir la
+  nouvelle route (l'ancien processus continuait à servir l'ancienne version).
+- **Arbitrage :** Sprint 2b toujours en attente, mais sans impact : le Sprint 4 ne dépend pas
+  de Whapi. Le tunnel devra être relancé et le webhook reconfiguré quand on reprendra le 2b.
+- **Prochaine étape :** Sprint 5 — compréhension bilingue malgache/français via l'IA
+  (`LLMProvider`, puis `gpt-4o-mini`), testable avec le simulateur local.
+- **✅ Sprint 4 terminé.**

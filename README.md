@@ -11,6 +11,8 @@ stocker dans PostgreSQL.
 - Sprint 2a : route `POST /webhooks/whapi` + simulateur local.
 - Sprint 2b : configuration du vrai webhook Whapi — **en attente** (problème de token).
 - Sprint 3 : PostgreSQL dans Docker — **fait**.
+- Sprint 4 : schéma SQL + connexion applicative — **fait**.
+- Sprint 2b : webhook Whapi réel — **en attente** (à reprendre quand tu veux).
 
 ## Commandes
 
@@ -24,10 +26,18 @@ npm.cmd run dev
 ## Base de données (Docker)
 
 ```powershell
-npm.cmd run db:up     # démarrer PostgreSQL
-npm.cmd run db:psql   # ouvrir une console psql
-npm.cmd run db:logs   # voir les logs
-npm.cmd run db:down   # arrêter le conteneur (les données restent)
+npm.cmd run db:up       # démarrer PostgreSQL
+npm.cmd run db:migrate  # appliquer sql/001_init.sql (tables users + transactions)
+npm.cmd run db:psql     # ouvrir une console psql
+npm.cmd run db:logs     # voir les logs
+npm.cmd run db:down     # arrêter le conteneur (les données restent)
+```
+
+Routes de vérification :
+
+```
+GET /health      -> {"status":"ok",...}
+GET /health/db   -> {"ok":true,"time":"..."}   (503 si la base est indisponible)
 ```
 
 Identifiants de développement (définis dans `docker-compose.yml`) :
