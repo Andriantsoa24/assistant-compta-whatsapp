@@ -151,3 +151,35 @@
 - **Prochaine étape :** Sprint 6 — workflow de confirmation (« Je confirme ») puis
   enregistrement dans `transactions`. Sprint 2b à reprendre quand tu veux (nouveau tunnel).
 - **✅ Sprint 5 terminé.**
+
+## 2026-12-01 — Sprint 6 (confirmation avant enregistrement)
+
+- **Fait :** `src/services/conversation.ts` — machine à états en mémoire, une opération
+  en attente par numéro de téléphone. Mots de confirmation : `oui`, `confirme`, `en`, `eny`,
+  `manaiky`, `ok` ; mots d'annulation : `non`, `annule`, `tsia`, `foana`.
+- **Règle métier respectée :** le premier message ne fait **que** proposer une confirmation
+  (`action: none`). Aucune écriture en base avant le « oui ». Un « non » crée une ligne avec
+  `status='cancelled'` pour garder une trace.
+- **Fait :** `src/repositories/transactions.ts` :
+  - `getOrCreateUser()` avec `ON CONFLICT (phone) DO UPDATE` (idempotent) ;
+  - `insertTransaction()` avec `ON CONFLICT (message_id) DO NOTHING` puis récupération de
+    l'id existant → un webhook rejoué ne crée pas de doublon.
+- **Fait :** la route `POST /webhooks/whapi` enchaîne maintenant :
+  `extractMessage` → `ConversationService` → écriture DB. Réponses enrichies de
+  `saved`, `pending`, `status`, `transactionId`.
+- **Correction :** PostgreSQL refusait `$9` utilisé à la fois comme `varchar` et dans un
+  `CASE` (`inconsistent types deduced for parameter $9`, code `42P08`). Un cast `::text`
+  a créé un conflit `text` vs `varchar` ; solution retenue : calculer `confirmed_at` côté Node
+  et le passer en paramètre `$10`.
+- **Vérifications OK :**
+  - `typecheck`, `lint`, `test` → **8 tests passés** (4 IA + 4 workflow) ;
+  - scénario malgache : `Lasa 25000 solika` → `pending=true`, 0 ligne en base ;
+    puis `Eny` → `saved=true`, `status=confirmed`, 1 ligne ;
+  - scénario français : `J'ai payé 5000 pour l'essence` → `pending=true` ;
+    puis `Non` → `status=cancelled`, 2 lignes au total.
+- **Appris :** le redémarrage du serveur vide la mémoire du workflow (les opérations en
+  attente sont perdues). Pour un vrai déploiement, il faudra stocker cet état en base —
+  note pour plus tard, sans incidence sur le stage.
+- **Arbitrage :** Sprint 2b toujours en attente, sans impact : les tests utilisent le
+  simulateur local. Le tunnel sera relancé quand on branchera le vrai WhatsApp.
+- **✅ Sprint 6 terminé. Le coeur fonctionnel du projet est en place.**

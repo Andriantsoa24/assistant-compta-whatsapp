@@ -13,6 +13,7 @@ stocker dans PostgreSQL.
 - Sprint 3 : PostgreSQL dans Docker — **fait**.
 - Sprint 4 : schéma SQL + connexion applicative — **fait**.
 - Sprint 5 : analyse bilingue via `LLMProvider` (simulateur actif) — **fait**.
+- Sprint 6 : workflow de confirmation + enregistrement en base — **fait**.
 - Sprint 2b : webhook Whapi réel — **en attente** (à reprendre quand tu veux).
 
 ## Commandes
@@ -41,7 +42,17 @@ Routes de vérification :
 GET  /health      -> {"status":"ok",...}
 GET  /health/db   -> {"ok":true,"time":"..."}   (503 si la base est indisponible)
 POST /parse       -> {"text":"Lasa 25000 solika"} analyse le message (sans WhatsApp)
+POST /webhooks/whapi -> workflow complet : comprehension, confirmation, stockage
 ```
+
+## Parcours d'une opération
+
+1. `Lasa 25000 solika` → le bot répond qu'il a compris et **demande confirmation**
+   (`saved: false`, `pending: true`) ; **rien n'est écrit en base**.
+2. `Eny` / `Oui` → la ligne est créée avec `status = confirmed`.
+3. `Tsia` / `Non` → la ligne est créée avec `status = cancelled` (trace de l'annulation).
+
+Un même `messageId` ne crée jamais de doublon.
 
 ## Analyse bilingue (IA)
 
