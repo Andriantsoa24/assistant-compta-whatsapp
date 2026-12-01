@@ -12,6 +12,7 @@ stocker dans PostgreSQL.
 - Sprint 2b : configuration du vrai webhook Whapi — **en attente** (problème de token).
 - Sprint 3 : PostgreSQL dans Docker — **fait**.
 - Sprint 4 : schéma SQL + connexion applicative — **fait**.
+- Sprint 5 : analyse bilingue via `LLMProvider` (simulateur actif) — **fait**.
 - Sprint 2b : webhook Whapi réel — **en attente** (à reprendre quand tu veux).
 
 ## Commandes
@@ -20,6 +21,7 @@ stocker dans PostgreSQL.
 npm.cmd install
 npm.cmd run typecheck
 npm.cmd run lint
+npm.cmd run test
 npm.cmd run dev
 ```
 
@@ -36,9 +38,29 @@ npm.cmd run db:down     # arrêter le conteneur (les données restent)
 Routes de vérification :
 
 ```
-GET /health      -> {"status":"ok",...}
-GET /health/db   -> {"ok":true,"time":"..."}   (503 si la base est indisponible)
+GET  /health      -> {"status":"ok",...}
+GET  /health/db   -> {"ok":true,"time":"..."}   (503 si la base est indisponible)
+POST /parse       -> {"text":"Lasa 25000 solika"} analyse le message (sans WhatsApp)
 ```
+
+## Analyse bilingue (IA)
+
+Deux fournisseurs sont disponibles via `LLM_PROVIDER` dans `.env` :
+
+- `mock` (par défaut) : analyse par mots-clés, **aucune clé requise** ;
+- `openai` : appel réel à `gpt-4o-mini`.
+
+Pour activer OpenAI sans exposer ta clé :
+
+1. copie ta clé dans le presse-papiers ;
+2. lance :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "C:\Users\hp\Documents\Projet par défaut\assistant-compta-whatsapp\scripts\set-openai-key.ps1"
+   ```
+3. relance le serveur.
+
+La clé est écrite uniquement dans `.env` (ignoré par Git). Pour revenir au simulateur,
+remplace `LLM_PROVIDER=openai` par `LLM_PROVIDER=mock` dans `.env`.
 
 Identifiants de développement (définis dans `docker-compose.yml`) :
 

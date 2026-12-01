@@ -5,6 +5,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL est obligatoire (voir .env.example).'),
+  LLM_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  OPENAI_API_KEY: z.string().optional(),
 });
 
 export const config = envSchema.parse(process.env);

@@ -119,3 +119,35 @@
 - **Prochaine étape :** Sprint 5 — compréhension bilingue malgache/français via l'IA
   (`LLMProvider`, puis `gpt-4o-mini`), testable avec le simulateur local.
 - **✅ Sprint 4 terminé.**
+
+## 2026-12-01 — Sprint 5 (compréhension bilingue)
+
+- **Fait :** interface `LLMProvider` dans `src/llm/provider.ts` avec schéma Zod
+  `parsedOperationSchema` (`kind`, `amount`, `currency`, `category`, `description`,
+  `language`, `confidence`). Une seule méthode : `parseOperation(text)`.
+- **Fait :** `src/llm/mock.ts` — analyseur déterministe par mots-clés, fonctionnant **sans
+  clé API**. Exemples couverts : `lasa` = dépense, `nahazo` = recette, `solika`/`essence`
+  = carburant, `karama`/`salaire` = salaire. Détection de langue `mg`/`fr`.
+- **Fait :** `src/llm/openai.ts` — vrai appel à `https://api.openai.com/v1/chat/completions`
+  avec `gpt-4o-mini`, `temperature: 0` et `response_format: json_object`. Utilise le `fetch`
+  natif de Node : **aucune dépendance supplémentaire**.
+- **Fait :** `src/llm/index.ts` — fabrique qui choisit le fournisseur selon `LLM_PROVIDER`
+  (`mock` par défaut, `openai` si la clé est présente).
+- **Fait :** route `POST /parse` (`src/routes/parse.ts`) pour tester l'analyse sans WhatsApp.
+  Réponse `400` si le champ `text` manque, `502` si le fournisseur échoue.
+- **Fait :** script `npm.cmd test` (Vitest) avec 4 tests bilingues, dont les deux formulations
+  équivalentes malgache/français de la même dépense.
+- **Fait :** `scripts/set-openai-key.ps1` — lit la clé depuis le presse-papiers, l'écrit dans
+  `.env` en UTF-8 sans BOM et passe `LLM_PROVIDER=openai`. **La clé n'est jamais affichée**
+  ni envoyée dans le chat.
+- **Vérifications OK :** `typecheck`, `lint`, `test` (4/4), puis requêtes HTTP réelles :
+  - `Lasa 25000 solika` → `expense / 25000 / MGA / carburant / mg` ;
+  - `J'ai payé 25 000 pour l'essence` → `expense / 25000 / MGA / carburant / fr` ;
+  - `{}` → `400 {"ok":false,...}`.
+- **Appris :** `curl.exe` ne réessaie pas une connexion refusée sans `--retry-connrefused` :
+  il faut laisser le serveur finir de démarrer avant de tester.
+- **Décision :** le fournisseur actif reste `mock` pour l'instant. On garde la clé OpenAI
+  hors du dépôt et hors du chat ; bascule quand l'utilisateur le souhaite avec le script.
+- **Prochaine étape :** Sprint 6 — workflow de confirmation (« Je confirme ») puis
+  enregistrement dans `transactions`. Sprint 2b à reprendre quand tu veux (nouveau tunnel).
+- **✅ Sprint 5 terminé.**

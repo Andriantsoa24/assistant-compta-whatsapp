@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import { config } from './config';
 import { checkDatabase, closeDatabase } from './db';
+import { createLLMProvider } from './llm';
+import { parseRoutes } from './routes/parse';
 import webhookRoutes from './routes/webhook';
 
 const app = Fastify({ logger: true });
@@ -24,7 +26,11 @@ app.get('/health/db', async (_request, reply) => {
 
 async function start(): Promise<void> {
   try {
+    const llm = createLLMProvider();
+    app.log.info({ provider: llm.name }, 'fournisseur IA actif');
+
     await app.register(webhookRoutes);
+    await app.register(parseRoutes(llm));
     await app.listen({ port: config.PORT, host: config.HOST });
   } catch (error) {
     app.log.error(error);
