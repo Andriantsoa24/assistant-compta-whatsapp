@@ -183,3 +183,35 @@
 - **Arbitrage :** Sprint 2b toujours en attente, sans impact : les tests utilisent le
   simulateur local. Le tunnel sera relancé quand on branchera le vrai WhatsApp.
 - **✅ Sprint 6 terminé. Le coeur fonctionnel du projet est en place.**
+
+## 2026-12-01 — Sprint 7 (consultation : solde et dépenses)
+
+- **Décision :** le Sprint 2b reste mis en attente à la demande de l'utilisateur, sans impact
+  sur la suite : les couches `ConversationService` et PostgreSQL sont indépendantes de Whapi.
+- **Fait :** `src/services/conversation.ts` expose maintenant `StatsReader`, `StatsSummary` et
+  `RecentOperation`. Une action `{ type: 'answer' }` a été ajoutée : elle répond sans écrire
+  dans `transactions` et **ne consomme pas** une opération en attente de confirmation.
+- **Fait :** `src/repositories/stats.ts` (`DatabaseStatsReader`) calcule
+  `recettes − dépenses` sur les transactions `confirmed` d'un numéro, et retourne les
+  5 dernières opérations avec date et catégorie.
+- **Fait :** mots reconnus : `solde`, `balance`, `sisa`, `sold` pour le solde ;
+  `lisitra`, `liste`, ou `depense`/`operations` combiné à `montre`/`voir`/`mes` pour la liste.
+- **Fait :** la route `/webhooks/whapi` répond `saved:false, pending:false` pour ces commandes,
+  et `server.ts` injecte le lecteur PostgreSQL dans `ConversationService`.
+- **Adaptation Whapi (sans action utilisateur) :** les logs du vrai webhook ont montré le format
+  `{ messages: [...] }` avec `id`, `from`, `type`, `text`, `chat_id`, `from_me`.
+  `extractMessage()` lit maintenant ce format, retire les suffixes `@s.whatsapp.net`,
+  ignore les messages `from_me: true` et les images de newsletters (`@unknown`, `@newsletter`).
+- **Vérifications OK :**
+  - `typecheck`, `lint`, `test` → **16 tests passés** (4 IA + 4 workflow + 4 stats + 4 messages) ;
+  - `Solde` → `Solde : -25000 MGA (recettes 0 - depenses 25000, 1 operations confirmees).` ;
+  - `Montre mes depenses` → `Dernieres operations : 1. depense 25000 MGA (carburant) - ...` ;
+  - un message en attente puis `Solde` puis `Eny` → toujours `status=confirmed` (la consultation
+    n'efface pas l'attente) ;
+  - vrai format Whapi simulé en HTTP : `Lasa 7000 solika` → `pending=true`, puis `Eny` →
+    `transactionId=13`, `status=confirmed`.
+- **Appris :** Whapi envoie aussi des images de newsletters au webhook. Sans filtre, ces messages
+  produisaient des réponses `400`. Le normaliseur les ignore désormais proprement.
+- **Limite connue :** le serveur ne sait toujours pas **envoyer** de message WhatsApp (`POST
+  /messages/text`) : les réponses sont visibles dans la réponse HTTP et les logs, pas dans le chat.
+- **✅ Sprint 7 terminé.**

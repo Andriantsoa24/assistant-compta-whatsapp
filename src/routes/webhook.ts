@@ -28,11 +28,11 @@ export function webhookRoutes(conversation: ConversationService) {
       try {
         const result = await conversation.handleMessage(message.phone, message.text);
 
-        if (result.action.type === 'none') {
+        if (result.action.type === 'none' || result.action.type === 'answer') {
           return reply.send({
             ok: true,
             saved: false,
-            pending: true,
+            pending: result.action.type === 'none',
             reply: result.reply,
           });
         }

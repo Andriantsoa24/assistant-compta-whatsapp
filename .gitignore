@@ -3,3 +3,6 @@ dist/
 .env
 coverage/
 *.log
+# Captures Whapi locales : elles peuvent contenir des données du compte,
+# elles ne sont pas versionnées.
+docs/*.png

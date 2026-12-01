@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import { config } from './config';
 import { checkDatabase, closeDatabase } from './db';
 import { createLLMProvider } from './llm';
+import { DatabaseStatsReader } from './repositories/stats';
 import { parseRoutes } from './routes/parse';
 import { webhookRoutes } from './routes/webhook';
 import { ConversationService } from './services/conversation';
@@ -30,7 +31,7 @@ async function start(): Promise<void> {
     const llm = createLLMProvider();
     app.log.info({ provider: llm.name }, 'fournisseur IA actif');
 
-    const conversation = new ConversationService(llm);
+    const conversation = new ConversationService(llm, new DatabaseStatsReader());
 
     await app.register(webhookRoutes(conversation));
     await app.register(parseRoutes(llm));

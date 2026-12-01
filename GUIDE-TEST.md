@@ -1,0 +1,261 @@
+# Guide de test — sans VS Code
+
+Tout se passe dans le **terminal OpenCode (PowerShell)**. Tu n'as **pas besoin d'ouvrir VS Code** :
+le code est déjà écrit, ton rôle ici est seulement de **lancer des commandes et de lire les résultats**.
+
+---
+
+## 0. Les trois services à connaître
+
+| Service | À quoi ça sert | Commande pour le lancer |
+|---|---|---|
+| **PostgreSQL** (Docker) | stocke les utilisateurs et transactions | garder **Docker Desktop ouvert**, puis `npm.cmd run db:up` |
+| **Serveur Fastify** | reçoit les messages sur le port 3000 | `npx.cmd tsx src/server.ts` |
+| **Tunnel Cloudflare** | rend le serveur accessible à Whapi | `cloudflared tunnel --url http://localhost:3000` |
+
+Vérification rapide dans le terminal :
+
+```powershell
+cd "C:\Users\hp\Documents\Projet par défaut\assistant-compta-whatsapp"
+docker compose ps
+curl.exe -s -o NUL -w "local=%{http_code}\n" http://127.0.0.1:3000/health
+curl.exe -s -o NUL -w "tunnel=%{http_code}\n" https://monitors-tobago-latex-events.trycloudflare.com/health
+```
+
+Tu dois voir :
+
+```
+assistant-compta-db ... Up (healthy)
+local=200
+tunnel=200
+```
+
+---
+
+## Méthode A (recommandée) : un seul double-clic
+
+Sur ton **Bureau**, double-clique sur **« Tester le projet »**.
+
+Une fenêtre s'ouvre et enchaîne **toutes les vérifications** :
+
+```
+===== 0. Prerequis =====
+OK    serveur local /health = 200
+OK    tunnel /health = 200
+
+===== 1. Tests automatises (Sprint 5, 6 et 7) =====
+Test Files  4 passed (4)
+Tests       16 passed (16)
+
+===== 2. Sprint 1 - routes de sante =====
+GET /health    -> HTTP 200
+GET /health/db -> HTTP 200
+
+===== 3. Sprint 5 - analyse bilingue /parse =====
+POST /parse -> HTTP 200  expense / 25000 / MGA / carburant
+
+===== 4. Sprint 6 - confirmation avant ecriture =====
+lignes en base avant = 2
+1) message -> saved:false, pending:true
+lignes en base apres le message = 2   <- inchangé, c'est la règle
+2) Eny     -> status:confirmed, +1 ligne
+3) message FR -> pending:true
+4) Non     -> status:cancelled
+
+===== 5. Sprint 7 - consultation =====
+Solde            -> HTTP 200  Solde : -25000 MGA ...
+Liste operations -> HTTP 200  Dernieres operations : ... carburant
+
+===== 6. Sprint 2b - webhook via le tunnel =====
+POST via tunnel -> HTTP 200
+
+===== 7. Base de donnees finale =====
+... 4 lignes ...
+
+===== RESULTAT =====
+OK Tous les tests automatises passent.
+```
+
+👉 Si tu vois `OK ... RESULTAT`, **tout fonctionne**.
+
+---
+
+## Méthode B : tester sprint par sprint, à la main
+
+### Sprint 0 et 1 — l'outillage et le serveur
+
+```powershell
+cd "C:\Users\hp\Documents\Projet par défaut\assistant-compta-whatsapp"
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+curl.exe -s http://127.0.0.1:3000/health
+```
+
+Attendu : aucun texte rouge, `16 passed (16)`, puis
+`{"status":"ok",...}`.
+
+### Sprint 3 et 4 — PostgreSQL
+
+```powershell
+npm.cmd run db:psql
+```
+
+Dans `compta=#` :
+
+```sql
+\dt
+SELECT count(*) FROM users;
+SELECT status, count(*) FROM transactions GROUP BY status;
+```
+
+Attendu : les tables `users` et `transactions` existent.
+Le `compta-#` signifie juste que psql attend le `;` — ce n'est pas une erreur.
+Sors avec `\q`.
+
+Autre vérification sans ouvrir psql :
+
+```powershell
+curl.exe -s http://127.0.0.1:3000/health/db
+```
+
+Attendu : `{"ok":true,...}`.
+
+### Sprint 5 — l'analyse bilingue
+
+PowerShell 5.1 abîme les guillemets avec `curl.exe -d '{...}'`, donc on écrit le JSON dans un fichier :
+
+```powershell
+$json = '{"text":"Lasa 25000 solika"}'
+[System.IO.File]::WriteAllText("$env:TEMP\parse.json", $json, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/parse -H "Content-Type: application/json" --data-binary "@$env:TEMP\parse.json"
+```
+
+Attendu :
+
+```json
+{"ok":true,"provider":"mock-bilingue","input":"Lasa 25000 solika","operation":{"kind":"expense","amount":25000,"currency":"MGA","category":"carburant","language":"mg","confidence":0.65}}
+```
+
+Tu peux remplacer par une phrase française :
+`"J'ai payé 25 000 pour l'essence"` → `language:"fr"`, `amount:25000`.
+
+### Sprint 6 — confirmation avant enregistrement
+
+**Étape 1 : le message** (rien ne doit être écrit) :
+
+```powershell
+$before = docker exec assistant-compta-db psql -U compta -d compta -t -A -c "SELECT count(*) FROM transactions;"
+$msg1 = '{"phone":"261300000099","text":"Lasa 25000 solika","messageId":"demo-1"}'
+[System.IO.File]::WriteAllText("$env:TEMP\msg1.json", $msg1, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\msg1.json"
+docker exec assistant-compta-db psql -U compta -d compta -t -A -c "SELECT count(*) FROM transactions;"
+```
+
+Attendu : `"saved":false,"pending":true` et **le même nombre de lignes** avant/après.
+
+**Étape 2 : la confirmation** :
+
+```powershell
+$msg2 = '{"phone":"261300000099","text":"Eny","messageId":"demo-2"}'
+[System.IO.File]::WriteAllText("$env:TEMP\msg2.json", $msg2, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\msg2.json"
+```
+
+Attendu : `"saved":true,"status":"confirmed"` et **+1 ligne** en base.
+
+**Étape 3 : l'annulation** (même principe avec `Non` / `Tsia`) → `status:"cancelled"`.
+
+### Sprint 7 — solde et liste des dépenses
+
+Utilise le **même numéro** que celui que tu as confirmé au Sprint 6 (ici `261300000099`) :
+
+```powershell
+$solde = '{"phone":"261300000099","text":"Solde","messageId":"demo-solde"}'
+[System.IO.File]::WriteAllText("$env:TEMP\solde.json", $solde, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\solde.json"
+```
+
+Attendu : `"saved":false,"pending":false` et une réponse du type
+`Solde : -25000 MGA (recettes 0 - depenses 25000, 1 operations confirmees).`
+
+Pour la liste :
+
+```powershell
+$liste = '{"phone":"261300000099","text":"Montre mes depenses","messageId":"demo-liste"}'
+[System.IO.File]::WriteAllText("$env:TEMP\liste.json", $liste, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\liste.json"
+```
+
+Attendu : `Dernieres operations :` puis une ligne avec `carburant`.
+💡 Si tu avais une opération en attente, elle **reste** en attente après ces commandes.
+
+### Sprint 2b — le vrai WhatsApp
+
+1. Envoie un message depuis **un autre numéro** vers `261385350625` :
+   ```
+   Lasa 25000 solika
+   ```
+2. Envoie ensuite :
+   ```
+   Eny
+   ```
+3. Vérifie en base :
+
+```powershell
+npm.cmd run db:psql
+```
+
+```sql
+SELECT t.id, u.phone, t.kind, t.amount, t.status
+FROM transactions t JOIN users u ON u.id = t.user_id
+ORDER BY t.id;
+```
+
+💡 Le numero connecté (`261385350625`) ne peut pas s'envoyer de message à lui-même : utilise un autre numéro.
+
+💡 Le serveur sait maintenant lire le **vrai format Whapi** (`messages: [...]`) et ignore les
+images de newsletters. Par contre, il ne renvoie **pas encore** de réponse visible dans WhatsApp :
+pour l'instant, la preuve est dans les logs du serveur et dans la base de données.
+
+---
+
+## Récapitulatif des sprints
+
+| Sprint | Ce qui est testé | Preuve attendue |
+|---|---|---|
+| 0 | Node, npm, Git | `npm.cmd --version` fonctionne |
+| 1 | `/health` | HTTP 200 |
+| 2 | `/webhooks/whapi` (simulateur) | HTTP 200, message normalisé |
+| 3 | PostgreSQL | `Up (healthy)` sur 5432 |
+| 4 | Tables + `/health/db` | `\dt` affiche 2 tables, `ok:true` |
+| 5 | Analyse bilingue | `expense / 25000 / MGA / carburant / mg` |
+| 6 | Confirmation + base | `saved:false` puis `saved:true`, `confirmed` / `cancelled` |
+| 7 | Solde + liste | `Solde : -25000 MGA` et `Dernieres operations` |
+| 2b | Vrai WhatsApp | message reçu puis ligne en base (réponse invisible pour l'instant) |
+
+---
+
+## Problèmes fréquents
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| `connection refused` | serveur pas lancé | `npx.cmd tsx src/server.ts` |
+| `Missing script: "db:psql"` | mauvais dossier | `cd "C:\Users\hp\Documents\Projet par défaut\assistant-compta-whatsapp"` |
+| `compta-#` | psql attend le `;` | tape `;` puis Entrée |
+| `curl.exe` mange les guillemets | PowerShell 5.1 | utilise un fichier JSON avec `--data-binary @fichier` |
+| `npm` refusé | ExecutionPolicy | utilise toujours `npm.cmd` / `npx.cmd` |
+| tunnel `404` ou `502` | URL périmée | relance `cloudflared tunnel --url http://localhost:3000` et reconfigure le webhook |
+| `Up 13 hours (healthy)` | tout va bien | rien à faire ✅ |
+
+---
+
+## Petit nettoyage (facultatif)
+
+Les tests ajoutent des lignes dans la base. Pour repartir propre :
+
+```powershell
+docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM transactions WHERE message_id LIKE 'test-%';"
+```
+
+⚠️ Ne supprime pas les lignes `s6_msg_*` si tu veux garder la preuve des premiers tests.

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aide — trouver la clé API Whapi</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 20px; color: #1b1b1b; }
+  h1 { color: #0b5cab; }
+  .alerte { background: #fff3cd; border-left: 6px solid #ff9800; padding: 12px 16px; margin: 18px 0; }
+  .bon { background: #e8f5e9; border-left: 6px solid #2e7d32; padding: 12px 16px; margin: 18px 0; }
+  .etape { background: #e3f2fd; border-radius: 8px; padding: 12px 18px; margin: 20px 0; }
+  .etape h2 { margin: 0 0 8px; font-size: 20px; color: #0b5cab; }
+  img { width: 100%; border: 2px solid #ccc; border-radius: 6px; }
+  code { background: #eee; padding: 2px 6px; border-radius: 4px; }
+  .legende { font-size: 15px; color: #444; margin-top: 6px; }
+  strong.hl { color: #c62828; }
+</style>
+</head>
+<body>
+
+<h1>🔑 Whapi : token et webhook</h1>
+
+<div class="bon">
+  <strong>Le webhook est déjà configuré ✅</strong> Tu n'as <strong>rien à modifier</strong> dans cette page.
+  La capture ci-dessous montre la nouvelle URL enregistrée dans le champ <strong>Webhooks → URL</strong>.
+</div>
+
+<h2>Preuve : URL du webhook enregistrée</h2>
+<img src="whapi-webhook-configure.png" alt="Page Whapi avec la nouvelle URL du webhook">
+<div class="legende">
+  Le champ <code>URL</code> contient bien
+  <code>https://monitors-tobago-latex-events.trycloudflare.com/webhooks/whapi</code>.
+  Le token est masqué volontairement sur cette image.
+</div>
+
+<div class="alerte">
+  <strong>Pourquoi tu ne vois pas d'icône « Éditer » sur la ligne Token ?</strong><br>
+  C'est normal : Whapi ne permet pas de modifier le token. Il n'y a qu'une
+  <strong class="hl">petite icône « Copier »</strong> (deux feuilles superposées, 16×23 px),
+  avec l'info-bulle <em>Copy to clipboard</em> quand tu passes la souris dessus.<br>
+  Le bouton <strong>Edit</strong> se trouve plus bas, sur la ligne « WhatsApp start-chat link » —
+  il sert au lien de discussion, pas au token.<br>
+  Et de toute façon, <strong>tu n'as plus besoin de copier le token</strong> : la configuration est faite.
+</div>
+
+<div class="bon">
+  <strong>Voici TA page, pas une capture générique.</strong> La valeur du token est masquée
+  volontairement pour ne pas l'afficher ici. Regarde seulement la <strong class="hl">position</strong>.
+</div>
+
+<h2>Ta page Whapi en ce moment</h2>
+<img src="whapi-page-canal-masquee.png" alt="Page du canal Whapi avec la ligne Token masquée">
+<div class="legende">
+  La ligne <strong>Token :</strong> se trouve dans le bloc « API URL / Token ».
+  L'icône <strong class="hl">📋 juste à droite</strong> est celle qu'il faut cliquer.
+</div>
+
+<div class="alerte">
+  <strong>À ne PAS copier :</strong> le numéro de téléphone, le nom du canal,
+  les mots « API key », ni une commande PowerShell.<br>
+  <strong>À copier :</strong> uniquement la <strong class="hl">longue chaîne aléatoire</strong>
+  (environ 32 caractères, lettres + chiffres, sans espace).
+</div>
+
+<div class="etape">
+  <h2>Étape 1 — Ouvre ton canal</h2>
+  Va sur <a href="https://panel.whapi.cloud/dashboard" target="_blank">https://panel.whapi.cloud/dashboard</a>,
+  puis clique sur la carte du canal <strong>Assistant Compta Stage</strong> (261385350625).
+</div>
+
+<img src="00000.png" alt="Page du tableau de bord Whapi">
+<div class="legende">Capture officielle Whapi : le tableau de bord, puis la page du canal.</div>
+
+<div class="etape">
+  <h2>Étape 2 — Repère la clé et son icône 📋</h2>
+  Sur la <strong>page du canal</strong>, cherche la ligne <strong>API key / Token</strong>.
+  Clique sur l'<strong class="hl">icône « Copier »</strong> juste à côté de la chaîne de caractères.
+  C'est cette chaîne qui part dans le presse-papiers — pas le libellé.
+</div>
+
+<img src="channel-tips.png" alt="Où se trouve la clé API Whapi">
+<div class="legende">Capture officielle Whapi : « Where you can find the API code in Whapi.Cloud ».</div>
+
+<img src="11111.png" alt="Détail du canal Whapi">
+<div class="legende">Capture officielle : détail du canal après connexion du numéro.</div>
+
+<div class="bon">
+  <strong>Étape 3 — Sans rien copier d'autre</strong>, double-clique sur le raccourci
+  <strong>« Configurer Webhook Whapi »</strong> sur ton Bureau.<br>
+  Tu dois voir : <code>Token length: 32</code>, <code>Token characters OK: True</code>, puis <code>HTTP 200</code>.
+</div>
+
+<div class="alerte">
+  ⚠️ Si tu recopies cette page ou une commande depuis le chat, le presse-papiers est écrasé.
+  Dans ce cas : retourne sur Whapi, clique à nouveau sur 📋, puis double-clique directement sur le raccourci.
+</div>
+
+<p style="margin-top:28px;font-size:14px;color:#666">
+Source : documentation officielle Whapi —
+<a href="https://support.whapi.cloud/help-desk/getting-started" target="_blank">Getting started / Get your API key</a>.
+</p>
+
+</body>
+</html>

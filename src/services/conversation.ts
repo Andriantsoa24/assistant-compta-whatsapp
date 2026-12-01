@@ -2,9 +2,13 @@ import { type LLMProvider, type ParsedOperation } from '../llm/provider';
 
 const CONFIRM_WORDS = new Set(['oui', 'yes', 'confirme', 'confirm', 'en', 'eny', 'manaiky', 'ok']);
 const CANCEL_WORDS = new Set(['non', 'no', 'annule', 'annuler', 'cancel', 'tsia', 'tsy', 'foana']);
+const BALANCE_WORDS = new Set(['solde', 'balance', 'sisa', 'sold']);
+const LIST_WORDS = new Set(['lisitra', 'liste', 'depense', 'depenses', 'operations', 'operation']);
+const SHOW_WORDS = new Set(['montre', 'voir', 'show', 'donne', 'affiche', 'mes', 'my']);
 
 export type ConversationAction =
   | { type: 'none' }
+  | { type: 'answer' }
   | {
       type: 'save';
       operation: ParsedOperation;
@@ -16,6 +20,36 @@ export interface ConversationResult {
   reply: string;
   action: ConversationAction;
 }
+
+export interface StatsSummary {
+  income: number;
+  expense: number;
+  balance: number;
+  currency: string;
+  count: number;
+}
+
+export interface RecentOperation {
+  kind: ParsedOperation['kind'];
+  amount: number;
+  currency: string;
+  category: string | null;
+  date: string;
+}
+
+export interface StatsReader {
+  summary(phone: string): Promise<StatsSummary>;
+  recent(phone: string, limit: number): Promise<RecentOperation[]>;
+}
+
+const EMPTY_STATS: StatsReader = {
+  async summary() {
+    return { income: 0, expense: 0, balance: 0, currency: 'MGA', count: 0 };
+  },
+  async recent() {
+    return [];
+  },
+};
 
 function wordsOf(text: string): string[] {
   return (text.toLowerCase().match(/[a-zà-ÿ]+/g) ?? []).map((word) =>
@@ -35,10 +69,33 @@ function confirmationPrompt(operation: ParsedOperation): string {
   ].join('\n');
 }
 
+function balanceReply(stats: StatsSummary): string {
+  return [
+    `Solde : ${stats.balance} ${stats.currency}`,
+    `(recettes ${stats.income} - depenses ${stats.expense}, ${stats.count} operations confirmees).`,
+  ].join(' ');
+}
+
+function listReply(operations: RecentOperation[]): string {
+  if (operations.length === 0) {
+    return 'Aucune operation confirme pour ce numero.';
+  }
+
+  const lines = operations.map((operation, index) => {
+    const category = operation.category ?? 'sans categorie';
+    return `${index + 1}. ${kindLabel(operation.kind)} ${operation.amount} ${operation.currency} (${category}) - ${operation.date}`;
+  });
+
+  return ['Dernieres operations :', ...lines].join('\n');
+}
+
 export class ConversationService {
   private readonly pending = new Map<string, ParsedOperation>();
 
-  constructor(private readonly llm: LLMProvider) {}
+  constructor(
+    private readonly llm: LLMProvider,
+    private readonly stats: StatsReader = EMPTY_STATS,
+  ) {}
 
   async handleMessage(phone: string, text: string): Promise<ConversationResult> {
     const trimmed = text.trim();
@@ -46,6 +103,23 @@ export class ConversationService {
     const isConfirm = words.some((word) => CONFIRM_WORDS.has(word));
     const isCancel = words.some((word) => CANCEL_WORDS.has(word));
     const waiting = this.pending.get(phone);
+
+    const asksBalance = words.some((word) => BALANCE_WORDS.has(word));
+    const asksList =
+      words.some((word) => word === 'lisitra' || word === 'liste') ||
+      (words.some((word) => LIST_WORDS.has(word)) &&
+        words.some((word) => SHOW_WORDS.has(word)));
+
+    if (asksBalance) {
+      return { reply: balanceReply(await this.stats.summary(phone)), action: { type: 'answer' } };
+    }
+
+    if (asksList) {
+      return {
+        reply: listReply(await this.stats.recent(phone, 5)),
+        action: { type: 'answer' },
+      };
+    }
 
     if (waiting && (isConfirm || isCancel)) {
       this.pending.delete(phone);

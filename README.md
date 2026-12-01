@@ -14,7 +14,9 @@ stocker dans PostgreSQL.
 - Sprint 4 : schéma SQL + connexion applicative — **fait**.
 - Sprint 5 : analyse bilingue via `LLMProvider` (simulateur actif) — **fait**.
 - Sprint 6 : workflow de confirmation + enregistrement en base — **fait**.
-- Sprint 2b : webhook Whapi réel — **en attente** (à reprendre quand tu veux).
+- Sprint 7 : consultation du solde et des dernières opérations — **fait**.
+- Sprint 2b : webhook Whapi réel — **en attente** (le format `messages[]` est déjà reconnu ;
+  il reste à envoyer les réponses dans WhatsApp).
 
 ## Commandes
 
@@ -43,6 +45,7 @@ GET  /health      -> {"status":"ok",...}
 GET  /health/db   -> {"ok":true,"time":"..."}   (503 si la base est indisponible)
 POST /parse       -> {"text":"Lasa 25000 solika"} analyse le message (sans WhatsApp)
 POST /webhooks/whapi -> workflow complet : comprehension, confirmation, stockage
+                        + commandes "Solde" / "Montre mes depenses"
 ```
 
 ## Parcours d'une opération
@@ -53,6 +56,17 @@ POST /webhooks/whapi -> workflow complet : comprehension, confirmation, stockage
 3. `Tsia` / `Non` → la ligne est créée avec `status = cancelled` (trace de l'annulation).
 
 Un même `messageId` ne crée jamais de doublon.
+
+### Commandes de consultation (Sprint 7)
+
+- `Solde` / `Balance` / `Sisa` → recettes − dépenses **confirmées**, avec le nombre d'opérations.
+- `Montre mes dépenses` / `Liste des opérations` → les 5 dernières opérations confirmées.
+- Ces commandes ne modifient pas la base (`saved: false`, `pending: false`)
+  et ne consomment pas une opération en attente de confirmation.
+
+Le webhook comprend aussi le vrai format Whapi (`messages: [...]`) : le numéro est lu dans
+`from`, le texte dans `text`, et l'identifiant dans `id`. Les messages envoyés par le bot
+lui-même et les images de newsletters sont ignorés.
 
 ## Analyse bilingue (IA)
 

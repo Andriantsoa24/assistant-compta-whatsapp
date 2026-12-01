@@ -1,6 +1,6 @@
 param(
   [string]$Token = "",
-  [string]$WebhookUrl = "https://issue-pastor-berkeley-demand.trycloudflare.com/webhooks/whapi",
+  [string]$WebhookUrl = "https://monitors-tobago-latex-events.trycloudflare.com/webhooks/whapi",
   [string]$ApiBase = "https://gate.whapi.cloud"
 )
 
@@ -40,11 +40,36 @@ Write-Host "Token characters OK: $clean"
 
 if (-not $clean -or $token.Length -lt 20) {
   Write-Host "ERROR: this does not look like a Whapi token." -ForegroundColor Red
+
+  if ($token -match '[\\"]' -or $token -match 'Projet' -or $token -match 'powershell') {
+    Write-Host "You copied a Windows path or a command, NOT the API key." -ForegroundColor Yellow
+    Write-Host "Go to https://panel.whapi.cloud/dashboard -> your channel -> copy the API key only."
+  }
+
   if ($token.Length -le 10) {
     $codes = ($token.ToCharArray() | ForEach-Object { [int][char]$_ }) -join ","
     Write-Host "Character codes received: $codes"
   }
-  Write-Host "Copy the token again from Whapi, then run this script immediately."
+
+  $badChars = @()
+  for ($i = 0; $i -lt $token.Length; $i++) {
+    $ch = [string]$token[$i]
+    if ($ch -notmatch '[A-Za-z0-9._-]') {
+      $badChars += [pscustomobject]@{ Position = $i; Code = [int][char]$token[$i] }
+    }
+  }
+  Write-Host "unexpected_chars=$($badChars.Count)"
+  $badChars | Select-Object -First 25 | ForEach-Object {
+    Write-Host "  pos=$($_.Position) code=$($_.Code)"
+  }
+
+  $candidates = [regex]::Matches($token, '[A-Za-z0-9._-]{20,}')
+  Write-Host "candidates=$($candidates.Count)"
+  foreach ($match in $candidates) {
+    Write-Host "  candidate_length=$($match.Length) start=$($match.Index)"
+  }
+
+  Write-Host "Copy the token again from Whapi, then double-click the shortcut again."
   exit 1
 }
 
