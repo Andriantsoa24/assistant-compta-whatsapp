@@ -18,6 +18,7 @@ stocker dans PostgreSQL.
 - Sprint 8 : opérations en attente stockées dans PostgreSQL — **fait** (elles survivent à un redémarrage).
 - Sprint 9 : envoi des réponses dans WhatsApp (`POST /messages/text`) — **fait** en mode
   `off` / `dry` / `live` (le mode `live` s'active tout seul dès que `WHAPI_TOKEN` est rempli).
+- Sprint 10 : récap mensuel (`Récap` / `Bilan`) avec totaux et catégories — **fait**.
 - Sprint 2b : webhook Whapi réel — **en attente** (le format `messages[]` est reconnu et le
   webhook est configuré ; il reste à faire un test avec un **autre** numéro WhatsApp).
 
@@ -64,6 +65,9 @@ Un même `messageId` ne crée jamais de doublon.
 
 - `Solde` / `Balance` / `Sisa` → recettes − dépenses **confirmées**, avec le nombre d'opérations.
 - `Montre mes dépenses` / `Liste des opérations` → les 5 dernières opérations confirmées.
+- `Récap` / `Bilan` / `Bilan volana` → **récap du mois en cours** : recettes, dépenses, solde,
+  nombre d'opérations et total **par catégorie** (Sprint 10).
+- `Récap mois dernier` / `Bilan volana lasa` → même récap sur le mois précédent.
 - Ces commandes ne modifient pas la base (`saved: false`, `pending: false`)
   et ne consomment pas une opération en attente de confirmation.
 

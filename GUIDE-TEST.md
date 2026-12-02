@@ -43,9 +43,9 @@ Une fenêtre s'ouvre et enchaîne **toutes les vérifications** :
 OK    serveur local /health = 200
 OK    tunnel /health = 200
 
-===== 1. Tests automatises (Sprint 5, 6, 7, 8 et 9) =====
-Test Files  6 passed (6)
-Tests       29 passed (29)
+===== 1. Tests automatises (Sprint 5, 6, 7, 8, 9 et 10) =====
+Test Files  7 passed (7)
+Tests       36 passed (36)
 
 ===== 2. Sprint 1 - routes de sante =====
 GET /health    -> HTTP 200
@@ -74,10 +74,13 @@ Liste operations -> HTTP 200  Dernieres operations : ... carburant
 reponse du bot -> J'ai compris : depense de 9000 MGA (carburant). Confirmez...
 mode d'envoi   -> off (ou live si WHAPI_TOKEN est rempli)
 
-===== 8. Sprint 2b - webhook via le tunnel =====
+===== 8. Sprint 10 - recap mensuel =====
+Recap -> HTTP 200  Recap de decembre 2026 : Depenses : 25000 MGA ... carburant
+
+===== 9. Sprint 2b - webhook via le tunnel =====
 POST via tunnel -> HTTP 200
 
-===== 9. Base de donnees finale =====
+===== 10. Base de donnees finale =====
 ... plusieurs lignes ...
 
 ===== RESULTAT =====
@@ -257,6 +260,40 @@ au démarrage doit être `live`.
 💡 Un échec d'envoi ne casse jamais l'enregistrement : la transaction reste en base, et
 l'erreur est seulement notée dans les logs.
 
+### Sprint 10 — le récap mensuel
+
+Trois commandes à tester depuis le même numéro (aucune écriture en base) :
+
+```powershell
+$recap = '{"phone":"261300000001","text":"Recap","messageId":"demo10-1"}'
+[System.IO.File]::WriteAllText("$env:TEMP\recap.json", $recap, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\recap.json"
+```
+
+Attendu (le numéro `261300000001` a une dépense confirmée de 25000) :
+
+```
+Recap de decembre 2026 :
+Recettes : 0 MGA
+Depenses : 25000 MGA
+Solde : -25000 MGA
+1 operation confirmee
+
+Par categorie :
+- carburant : 25000 MGA (1)
+```
+
+Autres formulations reconnues :
+
+| Message | Effet |
+|---|---|
+| `Recap` / `Bilan` / `Resume` | récap du mois en cours |
+| `Bilan volana` (malgache) | récap du mois en cours |
+| `Recap mois dernier` / `Bilan volana lasa` | récap du mois précédent |
+
+💡 Un `Recap` **ne consomme pas** une opération en attente : tu peux demander le récap entre
+`Lasa 9000 solika` et `Eny`, la confirmation fonctionne toujours ensuite.
+
 ### Sprint 2b — le vrai WhatsApp
 
 1. Envoie un message depuis **un autre numéro** vers `261385350625` :
@@ -305,6 +342,7 @@ Sans token, la preuve reste dans la réponse HTTP, les logs et la base.
 | 7 | Solde + liste | `Solde : -25000 MGA` et `Dernieres operations` |
 | 8 | Attente persistante | attente dans `pending_operations`, `Eny` OK après redémarrage |
 | 9 | Réponse dans WhatsApp | log `envoi WhatsApp simule` (dry) ou message reçu dans WhatsApp (live) |
+| 10 | Récap mensuel | `Recap de decembre 2026` + totaux + `carburant : 25000 MGA (1)` |
 | 2b | Vrai WhatsApp | message reçu puis ligne en base (+ réponse visible si `WHAPI_TOKEN`) |
 
 ---

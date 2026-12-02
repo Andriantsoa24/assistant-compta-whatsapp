@@ -271,3 +271,27 @@
 - **Appris :** separer le transport (Whapi) du traitement metier permet de tester tout le
   parcours sans token, et de brancher le vrai envoi en changeant une seule variable.
 - **Sprint 9 termine.**
+
+## 2026-12-02 - Sprint 10 (recap mensuel)
+
+- **Probleme vise :** le bot savait donner le solde global et les 5 dernieres operations,
+  mais pas "combien j'ai depense ce mois-ci" ni "ou est parti l'argent" (par categorie).
+- **Fait :** `StatsReader` gagne une methode `monthly(phone, from, to)` ; `DatabaseStatsReader`
+  l'implemente avec deux requetes SQL (totaux + regroupement par categorie), uniquement sur
+  les transactions `confirmed` et sur la periode demandee.
+- **Fait :** `monthRange(reference, offset)` calcule les bornes du mois en heure locale
+  (offset 0 = mois courant, -1 = mois precedent), avec gestion du passage d'annee.
+  `monthLabel(date)` produit le libelle francais ("decembre 2026").
+- **Fait :** detection des commandes dans `conversation.ts` :
+  `Recap`, `Recapitulatif`, `Bilan`, `Mois`, `Mensuel`, `Resume`, `Volana` (malgache),
+  plus `dernier` / `precedent` / `lasa` pour le mois precedent.
+- **Reponse type :**
+  `Recap de decembre 2026 : Recettes : 0 MGA / Depenses : 25000 MGA / Solde : -25000 MGA /
+  1 operation confirmee / Par categorie : - carburant : 25000 MGA (1)`.
+- **Regles respectees :** aucune ecriture en base, `pending:false`, et une operation en
+  attente n'est **pas** consommee par un recap (test dedie).
+- **Vérifications OK :** `typecheck`, `lint`, `build`, `test` -> **36 tests**
+  (7 fichiers, dont 7 nouveaux tests de recap et de bornes de mois).
+- **Preuve reelle :** `POST /webhooks/whapi` avec `Recap` sur le numero qui possede la
+  transaction de 25000 -> reponse complete avec la categorie `carburant`.
+- **Sprint 10 termine.**

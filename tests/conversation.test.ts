@@ -15,6 +15,17 @@ const emptyStats: StatsReader = {
   async recent() {
     return [];
   },
+  async monthly(_phone, from) {
+    return {
+      label: `mois ${from.getMonth()}`,
+      income: 0,
+      expense: 0,
+      balance: 0,
+      currency: 'MGA',
+      count: 0,
+      categories: [],
+    };
+  },
 };
 
 function makeService(pending = new MemoryPendingStore()): ConversationService {

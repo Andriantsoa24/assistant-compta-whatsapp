@@ -73,7 +73,7 @@ if ($h.Code -eq "200") { Ok "serveur local /health = 200" } else { Att "serveur 
 $t = Call-Api "GET" "$TunnelUrl/health" $null
 if ($t.Code -eq "200") { Ok "tunnel /health = 200" } else { Att "tunnel /health = $($t.Code). Relance cloudflared tunnel --url http://localhost:3000" }
 
-Title "1. Tests automatises (Sprint 5, 6, 7, 8 et 9)"
+Title "1. Tests automatises (Sprint 5, 6, 7, 8, 9 et 10)"
 Run-Check "typecheck" "npm.cmd" @("run", "typecheck")
 Run-Check "lint" "npm.cmd" @("run", "lint")
 Run-Check "tests" "npm.cmd" @("test")
@@ -182,14 +182,22 @@ if (-not $mode9) { $mode9 = "auto" }
 Write-Host "mode d'envoi      -> $mode9 (off = visible dans les logs seulement)"
 Ok "reponse generee; envoi reel si WHAPI_TOKEN est rempli (Sprint 9)"
 
-Title "8. Sprint 2b - webhook via le tunnel"
+Title "8. Sprint 10 - recap mensuel"
+$recap = Write-Json "recap.json" @{ phone = $phone; text = "Recap"; messageId = "test-$phone-recap" }
+$rr = Call-Api "POST" "$base/webhooks/whapi" $recap
+Write-Host "Recap             -> HTTP $($rr.Code)  $($rr.Body)"
+if ($rr.Code -ne "200" -or $rr.Body -notmatch 'Depenses : 25000 MGA') { throw "le recap mensuel a echoue" }
+if ($rr.Body -notmatch 'carburant') { throw "le recap n affiche pas les categories" }
+Ok "recap du mois: recettes, depenses, solde et categories"
+
+Title "9. Sprint 2b - webhook via le tunnel"
 $phone3 = "2613" + (Get-Random -Minimum 10000000 -Maximum 99999999)
 $msg5 = Write-Json "msg5.json" @{ phone = $phone3; text = "Lasa 3000 solika"; messageId = "test-tunnel-$phone3-1" }
 $rt = Call-Api "POST" "$TunnelUrl/webhooks/whapi" $msg5
 Write-Host "POST via tunnel   -> HTTP $($rt.Code)  $($rt.Body)"
 if ($rt.Code -eq "200") { Ok "le tunnel atteint le serveur" } else { Att "verifie le tunnel et la configuration Whapi" }
 
-Title "9. Base de donnees finale"
+Title "10. Base de donnees finale"
 & docker exec assistant-compta-db psql -U compta -d compta -c "SELECT t.id, u.phone, t.kind, t.amount, t.status FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id;"
 
 Title "RESULTAT"

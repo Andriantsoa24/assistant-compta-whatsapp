@@ -5,6 +5,12 @@ const CANCEL_WORDS = new Set(['non', 'no', 'annule', 'annuler', 'cancel', 'tsia'
 const BALANCE_WORDS = new Set(['solde', 'balance', 'sisa', 'sold']);
 const LIST_WORDS = new Set(['lisitra', 'liste', 'depense', 'depenses', 'operations', 'operation']);
 const SHOW_WORDS = new Set(['montre', 'voir', 'show', 'donne', 'affiche', 'mes', 'my']);
+const RECAP_WORDS = new Set([
+  'recap', 'recapitulatif', 'bilan', 'mois', 'mensuel', 'volana', 'resume',
+]);
+const LAST_MONTH_WORDS = new Set([
+  'dernier', 'derniere', 'precedent', 'precedente', 'last', 'lasa', 'previous',
+]);
 
 export type ConversationAction =
   | { type: 'none' }
@@ -40,6 +46,23 @@ export interface RecentOperation {
 export interface StatsReader {
   summary(phone: string): Promise<StatsSummary>;
   recent(phone: string, limit: number): Promise<RecentOperation[]>;
+  monthly(phone: string, from: Date, to: Date): Promise<MonthlySummary>;
+}
+
+export interface CategoryTotal {
+  category: string;
+  total: number;
+  count: number;
+}
+
+export interface MonthlySummary {
+  label: string;
+  income: number;
+  expense: number;
+  balance: number;
+  currency: string;
+  count: number;
+  categories: CategoryTotal[];
 }
 
 export interface PendingOperation {
@@ -59,6 +82,17 @@ const EMPTY_STATS: StatsReader = {
   },
   async recent() {
     return [];
+  },
+  async monthly(_phone: string, from: Date) {
+    return {
+      label: monthLabel(from),
+      income: 0,
+      expense: 0,
+      balance: 0,
+      currency: 'MGA',
+      count: 0,
+      categories: [],
+    };
   },
 };
 
@@ -116,6 +150,51 @@ function listReply(operations: RecentOperation[]): string {
   return ['Dernieres operations :', ...lines].join('\n');
 }
 
+const MONTH_NAMES = [
+  'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre',
+];
+
+export function monthLabel(date: Date): string {
+  return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/**
+ * Bornes du mois : [1er a 00:00, 1er du mois suivant a 00:00), en heure locale.
+ * offset = 0 pour le mois courant, -1 pour le mois precedent.
+ */
+export function monthRange(reference: Date, offset = 0): { from: Date; to: Date } {
+  return {
+    from: new Date(reference.getFullYear(), reference.getMonth() + offset, 1, 0, 0, 0, 0),
+    to: new Date(reference.getFullYear(), reference.getMonth() + offset + 1, 1, 0, 0, 0, 0),
+  };
+}
+
+function monthlyReply(summary: MonthlySummary): string {
+  if (summary.count === 0) {
+    return `Aucune operation confirmee en ${summary.label}.`;
+  }
+
+  const countLabel = summary.count === 1 ? 'operation confirmee' : 'operations confirmees';
+
+  const lines = [
+    `Recap de ${summary.label} :`,
+    `Recettes : ${summary.income} ${summary.currency}`,
+    `Depenses : ${summary.expense} ${summary.currency}`,
+    `Solde : ${summary.balance} ${summary.currency}`,
+    `${summary.count} ${countLabel}`,
+  ];
+
+  if (summary.categories.length > 0) {
+    lines.push('', 'Par categorie :');
+    for (const item of summary.categories) {
+      lines.push(`- ${item.category} : ${item.total} ${summary.currency} (${item.count})`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
 export class ConversationService {
   constructor(
     private readonly llm: LLMProvider,
@@ -135,6 +214,16 @@ export class ConversationService {
       words.some((word) => word === 'lisitra' || word === 'liste') ||
       (words.some((word) => LIST_WORDS.has(word)) &&
         words.some((word) => SHOW_WORDS.has(word)));
+    const asksRecap = words.some((word) => RECAP_WORDS.has(word));
+
+    if (asksRecap) {
+      const offset = words.some((word) => LAST_MONTH_WORDS.has(word)) ? -1 : 0;
+      const { from, to } = monthRange(new Date(), offset);
+      return {
+        reply: monthlyReply(await this.stats.monthly(phone, from, to)),
+        action: { type: 'answer' },
+      };
+    }
 
     if (asksBalance) {
       return { reply: balanceReply(await this.stats.summary(phone)), action: { type: 'answer' } };
