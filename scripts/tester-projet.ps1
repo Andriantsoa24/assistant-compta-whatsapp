@@ -200,6 +200,12 @@ if ($rt.Code -eq "200") { Ok "le tunnel atteint le serveur" } else { Att "verifi
 Title "10. Base de donnees finale"
 & docker exec assistant-compta-db psql -U compta -d compta -c "SELECT t.id, u.phone, t.kind, t.amount, t.status FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id;"
 
+Title "11. Nettoyage des donnees de test"
+& docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM transactions WHERE message_id LIKE 'test-%' OR message_id LIKE 'whapi-test-%';" | Out-Null
+& docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM pending_operations;" | Out-Null
+Write-Host "transactions restantes = $(DbCount)"
+Ok "base nettoyee : les lignes de test sont supprimees a chaque execution"
+
 Title "RESULTAT"
 Ok "Tous les tests automatises passent. Le parcours complet fonctionne."
 Write-Host "Pour le vrai WhatsApp: envoie 'Lasa 25000 solika' depuis un autre numero vers 261385350625, puis 'Eny'."

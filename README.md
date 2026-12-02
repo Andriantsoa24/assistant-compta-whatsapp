@@ -130,6 +130,10 @@ port     : 5432
 Copier `.env.example` vers `.env`, puis renseigner les vraies clés (Whapi, OpenAI).
 Le fichier `.env` ne doit jamais être commité.
 
+Pour la clé Whapi, le plus simple est de la copier depuis le panneau Whapi puis de
+double-cliquer sur **`installer-token.cmd`** : le script lit le presse-papiers, écrit la clé
+dans `.env` sans l'afficher, vérifie qu'elle est acceptée, puis relance le serveur.
+
 | Variable | Rôle |
 |---|---|
 | `WHAPI_TOKEN` | clé API du canal Whapi (page du canal → « API key » → copier) |

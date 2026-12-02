@@ -253,9 +253,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verifier-avant-test.ps1
    payload: {"to":"2613...","body":"J'ai compris : depense de 12000 MGA (carburant). Confirmez..."}
    ```
 
-**Étape 3 — passage en réel :** mets la clé API du canal dans `.env` (`WHAPI_TOKEN=...`),
-supprime la ligne `WHAPI_SEND_MODE` (ou mets `live`), relance le serveur. Le mode affiché
-au démarrage doit être `live`.
+**Étape 3 — passage en réel (la clé API) :**
+
+1. dans le panneau Whapi, sur la page du canal, clique sur le bouton qui **copie la clé API** ;
+2. **double-clique sur `installer-token.cmd`** à la racine du projet ;
+3. le script lit le presse-papiers, écrit `WHAPI_TOKEN` dans `.env` (la clé n'est jamais
+   affichée, ni enregistrée dans l'historique), teste la clé auprès de Whapi, puis relance
+   le serveur tout seul ;
+4. à la fin tu dois voir :
+   ```
+   OK    la cle est acceptee par Whapi (HTTP 200)
+   OK    serveur relance, http://127.0.0.1:3000/health = 200
+   OK    le bot est maintenant en mode LIVE : il repondra vraiment dans WhatsApp
+   ```
+
+⚠️ **Ne colle jamais la clé dans un message du chat, ni dans un fichier versionné.** Le
+script `installer-token.cmd` fait tout en local ; `.env` est déjà ignoré par git.
 
 💡 Un échec d'envoi ne casse jamais l'enregistrement : la transaction reste en base, et
 l'erreur est seulement notée dans les logs.
