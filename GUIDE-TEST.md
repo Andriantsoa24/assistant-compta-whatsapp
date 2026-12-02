@@ -19,7 +19,7 @@ Vérification rapide dans le terminal :
 cd "C:\Users\hp\Documents\Projet par défaut\assistant-compta-whatsapp"
 docker compose ps
 curl.exe -s -o NUL -w "local=%{http_code}\n" http://127.0.0.1:3000/health
-curl.exe -s -o NUL -w "tunnel=%{http_code}\n" https://monitors-tobago-latex-events.trycloudflare.com/health
+curl.exe -s -o NUL -w "tunnel=%{http_code}\n" https://leone-toward-incl-kitty.trycloudflare.com/health
 ```
 
 Tu dois voir :
@@ -43,9 +43,9 @@ Une fenêtre s'ouvre et enchaîne **toutes les vérifications** :
 OK    serveur local /health = 200
 OK    tunnel /health = 200
 
-===== 1. Tests automatises (Sprint 5, 6, 7 et 8) =====
-Test Files  4 passed (4)
-Tests       17 passed (17)
+===== 1. Tests automatises (Sprint 5, 6, 7, 8 et 9) =====
+Test Files  6 passed (6)
+Tests       29 passed (29)
 
 ===== 2. Sprint 1 - routes de sante =====
 GET /health    -> HTTP 200
@@ -70,10 +70,14 @@ Liste operations -> HTTP 200  Dernieres operations : ... carburant
 1) message -> pending:true, attente dans PostgreSQL
 2) Eny     -> status:confirmed, attente effacee
 
-===== 7. Sprint 2b - webhook via le tunnel =====
+===== 7. Sprint 9 - reponse preparee pour WhatsApp =====
+reponse du bot -> J'ai compris : depense de 9000 MGA (carburant). Confirmez...
+mode d'envoi   -> off (ou live si WHAPI_TOKEN est rempli)
+
+===== 8. Sprint 2b - webhook via le tunnel =====
 POST via tunnel -> HTTP 200
 
-===== 8. Base de donnees finale =====
+===== 9. Base de donnees finale =====
 ... plusieurs lignes ...
 
 ===== RESULTAT =====
@@ -219,6 +223,40 @@ curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: appli
 Attendu : `"saved":true,"status":"confirmed"` **même après le redémarrage** — c'est la preuve
 que l'attente était bien en base. La table `pending_operations` est alors vide.
 
+### Sprint 9 — la réponse part dans WhatsApp
+
+Le bot n'écrit plus seulement dans les logs : il peut envoyer sa réponse au numéro qui a écrit.
+
+**Étape 1 — vérifie le mode d'envoi :**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\verifier-avant-test.ps1
+```
+
+| Ce que tu vois | Signification |
+|---|---|
+| `WHAPI_TOKEN absent` | le bot ne peut pas répondre dans WhatsApp (la base fonctionne quand même) |
+| `mode d'envoi : off` | aucun envoi |
+| `mode d'envoi : dry` | le message est seulement écrit dans les logs |
+| `mode d'envoi : live` | envoi réel dans WhatsApp |
+
+**Étape 2 — test à blanc (aucune clé nécessaire), mode `dry` :**
+
+1. dans `.env`, ajoute `WHAPI_SEND_MODE=dry` puis relance le serveur ;
+2. envoie `Lasa 12000 solika` (tunnel ou `curl.exe`) ;
+3. dans le terminal du serveur, tu dois voir :
+   ```
+   envoi WhatsApp simule (WHAPI_SEND_MODE=dry)
+   payload: {"to":"2613...","body":"J'ai compris : depense de 12000 MGA (carburant). Confirmez..."}
+   ```
+
+**Étape 3 — passage en réel :** mets la clé API du canal dans `.env` (`WHAPI_TOKEN=...`),
+supprime la ligne `WHAPI_SEND_MODE` (ou mets `live`), relance le serveur. Le mode affiché
+au démarrage doit être `live`.
+
+💡 Un échec d'envoi ne casse jamais l'enregistrement : la transaction reste en base, et
+l'erreur est seulement notée dans les logs.
+
 ### Sprint 2b — le vrai WhatsApp
 
 1. Envoie un message depuis **un autre numéro** vers `261385350625` :
@@ -241,11 +279,15 @@ FROM transactions t JOIN users u ON u.id = t.user_id
 ORDER BY t.id;
 ```
 
-💡 Le numero connecté (`261385350625`) ne peut pas s'envoyer de message à lui-même : utilise un autre numéro.
+💡 Le numéro connecté (`261385350625`) ne peut pas s'envoyer de message à lui-même : utilise
+un autre numéro (un ami, même à distance : il n'a pas besoin d'être à côté de toi — tu peux
+lui dicter les 2 messages au téléphone).
 
-💡 Le serveur sait maintenant lire le **vrai format Whapi** (`messages: [...]`) et ignore les
-images de newsletters. Par contre, il ne renvoie **pas encore** de réponse visible dans WhatsApp :
-pour l'instant, la preuve est dans les logs du serveur et dans la base de données.
+💡 Avant le test, lance `.\scripts\verifier-avant-test.ps1` : il vérifie la base, le serveur,
+le tunnel et le mode d'envoi en 10 secondes.
+
+💡 Avec `WHAPI_TOKEN` rempli (Sprint 9), le bot **répond** maintenant dans WhatsApp.
+Sans token, la preuve reste dans la réponse HTTP, les logs et la base.
 
 ---
 
@@ -262,7 +304,8 @@ pour l'instant, la preuve est dans les logs du serveur et dans la base de donné
 | 6 | Confirmation + base | `saved:false` puis `saved:true`, `confirmed` / `cancelled` |
 | 7 | Solde + liste | `Solde : -25000 MGA` et `Dernieres operations` |
 | 8 | Attente persistante | attente dans `pending_operations`, `Eny` OK après redémarrage |
-| 2b | Vrai WhatsApp | message reçu puis ligne en base (réponse invisible pour l'instant) |
+| 9 | Réponse dans WhatsApp | log `envoi WhatsApp simule` (dry) ou message reçu dans WhatsApp (live) |
+| 2b | Vrai WhatsApp | message reçu puis ligne en base (+ réponse visible si `WHAPI_TOKEN`) |
 
 ---
 
@@ -276,6 +319,7 @@ pour l'instant, la preuve est dans les logs du serveur et dans la base de donné
 | `curl.exe` mange les guillemets | PowerShell 5.1 | utilise un fichier JSON avec `--data-binary @fichier` |
 | `npm` refusé | ExecutionPolicy | utilise toujours `npm.cmd` / `npx.cmd` |
 | tunnel `404` ou `502` | URL périmée | relance `cloudflared tunnel --url http://localhost:3000` et reconfigure le webhook |
+| le bot enregistre mais ne répond pas dans WhatsApp | `WHAPI_TOKEN` vide ou `WHAPI_SEND_MODE=off` | lance `.\scripts\verifier-avant-test.ps1`, remplis `WHAPI_TOKEN` puis relance le serveur |
 | `Up 13 hours (healthy)` | tout va bien | rien à faire ✅ |
 
 ---

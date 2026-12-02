@@ -7,6 +7,7 @@ import { DatabaseStatsReader } from './repositories/stats';
 import { parseRoutes } from './routes/parse';
 import { webhookRoutes } from './routes/webhook';
 import { ConversationService } from './services/conversation';
+import { createReplySender } from './whapi/reply-sender';
 
 const app = Fastify({ logger: true });
 
@@ -38,7 +39,15 @@ async function start(): Promise<void> {
       new DatabasePendingStore(),
     );
 
-    await app.register(webhookRoutes(conversation));
+    const replies = createReplySender({
+      token: config.WHAPI_TOKEN,
+      apiUrl: config.WHAPI_API_URL,
+      mode: config.WHAPI_SEND_MODE,
+      logger: (event, message) => app.log.info(event, message),
+    });
+    app.log.info({ mode: replies.mode }, 'envoi des reponses WhatsApp');
+
+    await app.register(webhookRoutes(conversation, replies));
     await app.register(parseRoutes(llm));
     await app.listen({ port: config.PORT, host: config.HOST });
   } catch (error) {

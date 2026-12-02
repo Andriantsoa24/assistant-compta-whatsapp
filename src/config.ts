@@ -8,6 +8,14 @@ const envSchema = z.object({
   LLM_PROVIDER: z.enum(['mock', 'openai']).default('mock'),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   OPENAI_API_KEY: z.string().optional(),
+
+  // Sprint 9 : envoi des reponses vers WhatsApp
+  WHAPI_TOKEN: z.string().optional(),
+  WHAPI_API_URL: z.string().default('https://gate.whapi.cloud'),
+  WHAPI_SEND_MODE: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['off', 'dry', 'live']).optional(),
+  ),
 });
 
 export const config = envSchema.parse(process.env);

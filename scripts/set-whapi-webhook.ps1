@@ -1,6 +1,6 @@
 param(
   [string]$Token = "",
-  [string]$WebhookUrl = "https://monitors-tobago-latex-events.trycloudflare.com/webhooks/whapi",
+  [string]$WebhookUrl = "https://leone-toward-incl-kitty.trycloudflare.com/webhooks/whapi",
   [string]$ApiBase = "https://gate.whapi.cloud"
 )
 

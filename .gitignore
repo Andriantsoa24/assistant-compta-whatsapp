@@ -6,3 +6,5 @@ coverage/
 # Captures Whapi locales : elles peuvent contenir des données du compte,
 # elles ne sont pas versionnées.
 docs/*.png
+# Guide visuel Whapi : captures du compte, garde uniquement en local.
+docs/whapi-qr/

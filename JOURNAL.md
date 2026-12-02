@@ -240,3 +240,34 @@
 - **Appris :** un `UPSERT` (`ON CONFLICT (phone) DO UPDATE`) évite les doublons si l'utilisateur
   envoie deux messages avant de confirmer : seule la dernière opération reste en attente.
 - **✅ Sprint 8 terminé.**
+
+## 2026-12-02 - Sprint 9 (repondre dans WhatsApp)
+
+- **Probleme vise :** le bot ne repondait que dans la reponse HTTP et les logs. Sur WhatsApp,
+  l'utilisateur ne voyait rien : le parcours paraissait casse alors que la base etait correcte.
+- **Fait :** nouveau module `src/whapi/reply-sender.ts` (`WhapiReplySender`) qui envoie
+  `POST https://gate.whapi.cloud/messages/text` avec `{ "to": "<numero>", "body": "<reponse>" }`.
+- **Trois modes via `WHAPI_SEND_MODE` :**
+  `off` (aucun envoi), `dry` (affiche le message dans les logs sans appeler Whapi),
+  `live` (envoi reel). Sans variable, le mode est `live` des que `WHAPI_TOKEN` est rempli,
+  sinon `off`.
+- **Fait :** `src/routes/webhook.ts` envoie la reponse apres le traitement (confirmation,
+  solde, liste, annulation). Un echec d'envoi est journalise mais **ne fait pas echouer**
+  le webhook : l'ecriture en base reste valide.
+- **Fait :** `src/config.ts` lit `WHAPI_TOKEN`, `WHAPI_API_URL`, `WHAPI_SEND_MODE`
+  (avec tolerance aux variables vides). `server.ts` injecte l'expediteur.
+- **Securite :** le token n'apparait jamais dans les logs (test dedie).
+- **Vérifications OK :** `typecheck`, `lint`, `build`, `test` -> **29 tests**
+  (dont 8 tests de l'expediteur et 3 tests HTTP du webhook).
+- **Preuve de bout en bout en mode `dry` :** serveur lance sur le port 3100 avec
+  `WHAPI_SEND_MODE=dry`, message `Lasa 12000 solika` -> log
+  `envoi WhatsApp simule` avec `payload = { to: "261377777777", body: "J'ai compris : depense de 12000 MGA (carburant). Confirmez..." }`,
+  sans aucun appel a Whapi et sans ecrire de transaction.
+- **Script ajoute :** `scripts/verifier-avant-test.ps1` (base, serveur local, tunnel, token,
+  mode d'envoi) pour verifier en 10 secondes avant le test WhatsApp reel.
+- **Sprint 2b :** toujours **en attente du test avec un autre numero** (aucun deuxieme
+  telephone disponible). La simulation via l'URL publique du tunnel est deja validee
+  (message -> `pending_operations` -> `Eny` -> `confirmed`).
+- **Appris :** separer le transport (Whapi) du traitement metier permet de tester tout le
+  parcours sans token, et de brancher le vrai envoi en changeant une seule variable.
+- **Sprint 9 termine.**

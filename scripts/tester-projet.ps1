@@ -1,5 +1,5 @@
 param(
-  [string]$TunnelUrl = "https://monitors-tobago-latex-events.trycloudflare.com"
+  [string]$TunnelUrl = "https://leone-toward-incl-kitty.trycloudflare.com"
 )
 
 $ErrorActionPreference = "Stop"
@@ -73,7 +73,7 @@ if ($h.Code -eq "200") { Ok "serveur local /health = 200" } else { Att "serveur 
 $t = Call-Api "GET" "$TunnelUrl/health" $null
 if ($t.Code -eq "200") { Ok "tunnel /health = 200" } else { Att "tunnel /health = $($t.Code). Relance cloudflared tunnel --url http://localhost:3000" }
 
-Title "1. Tests automatises (Sprint 5, 6, 7 et 8)"
+Title "1. Tests automatises (Sprint 5, 6, 7, 8 et 9)"
 Run-Check "typecheck" "npm.cmd" @("run", "typecheck")
 Run-Check "lint" "npm.cmd" @("run", "lint")
 Run-Check "tests" "npm.cmd" @("test")
@@ -169,14 +169,27 @@ if ($r9.Code -ne "200" -or $r9.Body -notmatch '"status":"confirmed"') { throw "l
 if ((PendingCount $phone8) -ne 0) { throw "l attente Sprint 8 n a pas ete effacee" }
 Ok "apres Eny: operation enregistree et attente effacee en base"
 
-Title "7. Sprint 2b - webhook via le tunnel"
+Title "7. Sprint 9 - reponse preparee pour WhatsApp"
+if ($r8.Body -notmatch '"reply"') { throw "le webhook ne renvoie aucune reponse (Sprint 9)" }
+$reply9 = ($r8.Body | ConvertFrom-Json).reply
+Write-Host "reponse du bot    -> $reply9"
+if ($reply9 -notmatch 'Confirmez') { throw "la reponse ne demande pas de confirmation" }
+$modeFile = Join-Path $project ".env"
+$mode9 = "off"
+$lineMode9 = Get-Content $modeFile -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\s*WHAPI_SEND_MODE\s*=' } | Select-Object -First 1
+if ($lineMode9) { $mode9 = ($lineMode9 -replace '^\s*WHAPI_SEND_MODE\s*=\s*', '').Trim() }
+if (-not $mode9) { $mode9 = "auto" }
+Write-Host "mode d'envoi      -> $mode9 (off = visible dans les logs seulement)"
+Ok "reponse generee; envoi reel si WHAPI_TOKEN est rempli (Sprint 9)"
+
+Title "8. Sprint 2b - webhook via le tunnel"
 $phone3 = "2613" + (Get-Random -Minimum 10000000 -Maximum 99999999)
 $msg5 = Write-Json "msg5.json" @{ phone = $phone3; text = "Lasa 3000 solika"; messageId = "test-tunnel-$phone3-1" }
 $rt = Call-Api "POST" "$TunnelUrl/webhooks/whapi" $msg5
 Write-Host "POST via tunnel   -> HTTP $($rt.Code)  $($rt.Body)"
 if ($rt.Code -eq "200") { Ok "le tunnel atteint le serveur" } else { Att "verifie le tunnel et la configuration Whapi" }
 
-Title "8. Base de donnees finale"
+Title "9. Base de donnees finale"
 & docker exec assistant-compta-db psql -U compta -d compta -c "SELECT t.id, u.phone, t.kind, t.amount, t.status FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id;"
 
 Title "RESULTAT"

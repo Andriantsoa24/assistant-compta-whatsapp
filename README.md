@@ -16,8 +16,10 @@ stocker dans PostgreSQL.
 - Sprint 6 : workflow de confirmation + enregistrement en base — **fait**.
 - Sprint 7 : consultation du solde et des dernières opérations — **fait**.
 - Sprint 8 : opérations en attente stockées dans PostgreSQL — **fait** (elles survivent à un redémarrage).
-- Sprint 2b : webhook Whapi réel — **en attente** (le format `messages[]` est déjà reconnu ;
-  il reste à envoyer les réponses dans WhatsApp).
+- Sprint 9 : envoi des réponses dans WhatsApp (`POST /messages/text`) — **fait** en mode
+  `off` / `dry` / `live` (le mode `live` s'active tout seul dès que `WHAPI_TOKEN` est rempli).
+- Sprint 2b : webhook Whapi réel — **en attente** (le format `messages[]` est reconnu et le
+  webhook est configuré ; il reste à faire un test avec un **autre** numéro WhatsApp).
 
 ## Commandes
 
@@ -76,6 +78,20 @@ L'opération en attente n'est plus gardée en mémoire : elle est écrite dans l
 et le « Oui »/« Eny », la confirmation fonctionne toujours. La table est vidée pour ce numéro
 dès que l'opération est confirmée ou annulée.
 
+### Réponses dans WhatsApp (Sprint 9)
+
+Chaque réponse du bot est aussi envoyée au numéro qui a écrit, via
+`POST https://gate.whapi.cloud/messages/text`. Trois modes avec `WHAPI_SEND_MODE` :
+
+| Mode | Effet |
+|---|---|
+| `off` | aucun envoi (défaut quand `WHAPI_TOKEN` est vide) |
+| `dry` | affiche dans les logs le message qui aurait été envoyé, sans appeler Whapi |
+| `live` | envoi réel (défaut dès que `WHAPI_TOKEN` est rempli) |
+
+Un échec d'envoi **ne fait jamais échouer** le webhook : l'opération reste enregistrée en
+base, et l'erreur est seulement notée dans les logs. Le token n'est jamais écrit dans les logs.
+
 ## Analyse bilingue (IA)
 
 Deux fournisseurs sont disponibles via `LLM_PROVIDER` dans `.env` :
@@ -109,3 +125,9 @@ port     : 5432
 
 Copier `.env.example` vers `.env`, puis renseigner les vraies clés (Whapi, OpenAI).
 Le fichier `.env` ne doit jamais être commité.
+
+| Variable | Rôle |
+|---|---|
+| `WHAPI_TOKEN` | clé API du canal Whapi (page du canal → « API key » → copier) |
+| `WHAPI_API_URL` | adresse de l'API, `https://gate.whapi.cloud` par défaut |
+| `WHAPI_SEND_MODE` | `off`, `dry` ou `live` ; vide = automatique selon `WHAPI_TOKEN` |
