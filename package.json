@@ -15,7 +15,7 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f db",
     "db:psql": "docker exec -it assistant-compta-db psql -U compta -d compta",
-    "db:migrate": "docker cp sql/001_init.sql assistant-compta-db:/tmp/001_init.sql && docker exec assistant-compta-db psql -U compta -d compta -f /tmp/001_init.sql"
+    "db:migrate": "docker cp sql/001_init.sql assistant-compta-db:/tmp/001_init.sql && docker exec assistant-compta-db psql -U compta -d compta -f /tmp/001_init.sql && docker cp sql/002_pending_operations.sql assistant-compta-db:/tmp/002_pending_operations.sql && docker exec assistant-compta-db psql -U compta -d compta -f /tmp/002_pending_operations.sql"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

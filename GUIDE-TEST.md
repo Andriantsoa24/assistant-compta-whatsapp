@@ -43,9 +43,9 @@ Une fenêtre s'ouvre et enchaîne **toutes les vérifications** :
 OK    serveur local /health = 200
 OK    tunnel /health = 200
 
-===== 1. Tests automatises (Sprint 5, 6 et 7) =====
+===== 1. Tests automatises (Sprint 5, 6, 7 et 8) =====
 Test Files  4 passed (4)
-Tests       16 passed (16)
+Tests       17 passed (17)
 
 ===== 2. Sprint 1 - routes de sante =====
 GET /health    -> HTTP 200
@@ -66,11 +66,15 @@ lignes en base apres le message = 2   <- inchangé, c'est la règle
 Solde            -> HTTP 200  Solde : -25000 MGA ...
 Liste operations -> HTTP 200  Dernieres operations : ... carburant
 
-===== 6. Sprint 2b - webhook via le tunnel =====
+===== 6. Sprint 8 - attente persistante en base =====
+1) message -> pending:true, attente dans PostgreSQL
+2) Eny     -> status:confirmed, attente effacee
+
+===== 7. Sprint 2b - webhook via le tunnel =====
 POST via tunnel -> HTTP 200
 
-===== 7. Base de donnees finale =====
-... 4 lignes ...
+===== 8. Base de donnees finale =====
+... plusieurs lignes ...
 
 ===== RESULTAT =====
 OK Tous les tests automatises passent.
@@ -92,7 +96,7 @@ npm.cmd test
 curl.exe -s http://127.0.0.1:3000/health
 ```
 
-Attendu : aucun texte rouge, `16 passed (16)`, puis
+Attendu : aucun texte rouge, `17 passed (17)`, puis
 `{"status":"ok",...}`.
 
 ### Sprint 3 et 4 — PostgreSQL
@@ -190,6 +194,31 @@ curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: appli
 Attendu : `Dernieres operations :` puis une ligne avec `carburant`.
 💡 Si tu avais une opération en attente, elle **reste** en attente après ces commandes.
 
+### Sprint 8 — l'attente survit au redémarrage
+
+**Étape 1 :** envoie une opération, puis regarde la table des attentes :
+
+```powershell
+$msg8 = '{"phone":"261300000088","text":"Lasa 9000 solika","messageId":"demo8-1"}'
+[System.IO.File]::WriteAllText("$env:TEMP\msg8.json", $msg8, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\msg8.json"
+docker exec assistant-compta-db psql -U compta -d compta -c "SELECT phone, raw_text FROM pending_operations;"
+```
+
+Attendu : `pending:true` et une ligne `261300000088 | Lasa 9000 solika`.
+
+**Étape 2 :** arrête le serveur (`Ctrl+C`), relance-le (`npx.cmd tsx src/server.ts`),
+puis confirme :
+
+```powershell
+$msg9 = '{"phone":"261300000088","text":"Eny","messageId":"demo8-2"}'
+[System.IO.File]::WriteAllText("$env:TEMP\msg9.json", $msg9, [System.Text.UTF8Encoding]::new($false))
+curl.exe -s -X POST http://127.0.0.1:3000/webhooks/whapi -H "Content-Type: application/json" --data-binary "@$env:TEMP\msg9.json"
+```
+
+Attendu : `"saved":true,"status":"confirmed"` **même après le redémarrage** — c'est la preuve
+que l'attente était bien en base. La table `pending_operations` est alors vide.
+
 ### Sprint 2b — le vrai WhatsApp
 
 1. Envoie un message depuis **un autre numéro** vers `261385350625` :
@@ -232,6 +261,7 @@ pour l'instant, la preuve est dans les logs du serveur et dans la base de donné
 | 5 | Analyse bilingue | `expense / 25000 / MGA / carburant / mg` |
 | 6 | Confirmation + base | `saved:false` puis `saved:true`, `confirmed` / `cancelled` |
 | 7 | Solde + liste | `Solde : -25000 MGA` et `Dernieres operations` |
+| 8 | Attente persistante | attente dans `pending_operations`, `Eny` OK après redémarrage |
 | 2b | Vrai WhatsApp | message reçu puis ligne en base (réponse invisible pour l'instant) |
 
 ---
@@ -255,7 +285,8 @@ pour l'instant, la preuve est dans les logs du serveur et dans la base de donné
 Les tests ajoutent des lignes dans la base. Pour repartir propre :
 
 ```powershell
-docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM transactions WHERE message_id LIKE 'test-%';"
+docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM transactions WHERE message_id LIKE 'test-%' OR message_id LIKE 'whapi-test-%';"
+docker exec assistant-compta-db psql -U compta -d compta -c "DELETE FROM pending_operations;"
 ```
 
 ⚠️ Ne supprime pas les lignes `s6_msg_*` si tu veux garder la preuve des premiers tests.

@@ -15,6 +15,7 @@ stocker dans PostgreSQL.
 - Sprint 5 : analyse bilingue via `LLMProvider` (simulateur actif) — **fait**.
 - Sprint 6 : workflow de confirmation + enregistrement en base — **fait**.
 - Sprint 7 : consultation du solde et des dernières opérations — **fait**.
+- Sprint 8 : opérations en attente stockées dans PostgreSQL — **fait** (elles survivent à un redémarrage).
 - Sprint 2b : webhook Whapi réel — **en attente** (le format `messages[]` est déjà reconnu ;
   il reste à envoyer les réponses dans WhatsApp).
 
@@ -32,7 +33,7 @@ npm.cmd run dev
 
 ```powershell
 npm.cmd run db:up       # démarrer PostgreSQL
-npm.cmd run db:migrate  # appliquer sql/001_init.sql (tables users + transactions)
+npm.cmd run db:migrate  # appliquer sql/001_init.sql et sql/002_pending_operations.sql
 npm.cmd run db:psql     # ouvrir une console psql
 npm.cmd run db:logs     # voir les logs
 npm.cmd run db:down     # arrêter le conteneur (les données restent)
@@ -67,6 +68,13 @@ Un même `messageId` ne crée jamais de doublon.
 Le webhook comprend aussi le vrai format Whapi (`messages: [...]`) : le numéro est lu dans
 `from`, le texte dans `text`, et l'identifiant dans `id`. Les messages envoyés par le bot
 lui-même et les images de newsletters sont ignorés.
+
+### Attente de confirmation persistante (Sprint 8)
+
+L'opération en attente n'est plus gardée en mémoire : elle est écrite dans la table
+`pending_operations` (clé = numéro de téléphone). Si le serveur redémarre entre le message
+et le « Oui »/« Eny », la confirmation fonctionne toujours. La table est vidée pour ce numéro
+dès que l'opération est confirmée ou annulée.
 
 ## Analyse bilingue (IA)
 

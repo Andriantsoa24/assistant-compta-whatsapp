@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { createMockProvider } from '../src/llm/mock';
-import { ConversationService } from '../src/services/conversation';
+import {
+  ConversationService,
+  MemoryPendingStore,
+  type StatsReader,
+} from '../src/services/conversation';
 
 const PHONE = '261300000001';
 
-function makeService(): ConversationService {
-  return new ConversationService(createMockProvider());
+const emptyStats: StatsReader = {
+  async summary() {
+    return { income: 0, expense: 0, balance: 0, currency: 'MGA', count: 0 };
+  },
+  async recent() {
+    return [];
+  },
+};
+
+function makeService(pending = new MemoryPendingStore()): ConversationService {
+  return new ConversationService(createMockProvider(), emptyStats, pending);
 }
 
 describe('workflow de confirmation', () => {
@@ -27,7 +40,7 @@ describe('workflow de confirmation', () => {
     if (second.action.type === 'save') {
       expect(second.action.status).toBe('confirmed');
       expect(second.action.operation.amount).toBe(25000);
-      expect(second.action.rawText).toBe('Eny');
+      expect(second.action.rawText).toBe('Lasa 25000 solika');
     }
   });
 
@@ -47,5 +60,20 @@ describe('workflow de confirmation', () => {
     await service.handleMessage(PHONE, 'Lasa 25000 solika');
     await service.handleMessage(PHONE, 'Oui');
     await expect(service.handleMessage(PHONE, 'Oui')).rejects.toThrow('Aucun montant');
+  });
+
+  it('retrouve l attente apres un redemarrage grace au store partage', async () => {
+    const store = new MemoryPendingStore();
+    const avantRedemarrage = makeService(store);
+    await avantRedemarrage.handleMessage(PHONE, 'Lasa 25000 solika');
+
+    const apresRedemarrage = makeService(store);
+    const result = await apresRedemarrage.handleMessage(PHONE, 'Eny');
+
+    expect(result.action.type).toBe('save');
+    if (result.action.type === 'save') {
+      expect(result.action.status).toBe('confirmed');
+      expect(result.action.rawText).toBe('Lasa 25000 solika');
+    }
   });
 });

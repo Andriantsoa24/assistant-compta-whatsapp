@@ -215,3 +215,28 @@
 - **Limite connue :** le serveur ne sait toujours pas **envoyer** de message WhatsApp (`POST
   /messages/text`) : les réponses sont visibles dans la réponse HTTP et les logs, pas dans le chat.
 - **✅ Sprint 7 terminé.**
+
+## 2026-12-02 — Sprint 8 (attente de confirmation persistante)
+
+- **Problème visé :** au Sprint 6, l'opération en attente vivait dans une `Map` en mémoire.
+  Redémarrer le serveur entre « Lasa 25000 solika » et « Eny » faisait perdre la confirmation.
+- **Fait :** nouvelle table `sql/002_pending_operations.sql` :
+  `pending_operations (phone PRIMARY KEY, payload JSONB, raw_text TEXT, created_at)`.
+  Une seule attente par numéro, comme avant.
+- **Fait :** `src/repositories/pending.ts` (`DatabasePendingStore`) implémente l'interface
+  `PendingStore` : `get`, `set` (UPSERT `ON CONFLICT`), `delete`.
+- **Fait :** `src/services/conversation.ts` utilise désormais une interface `PendingStore`
+  (au lieu d'une `Map` directe). `MemoryPendingStore` reste disponible pour les tests.
+- **Fait :** `server.ts` injecte `DatabasePendingStore`, et `db:migrate` applique maintenant
+  les deux fichiers SQL (001 puis 002).
+- **Règle métier inchangée :** rien n'est écrit dans `transactions` avant « Oui »/« Eny ».
+  L'attente est seulement un brouillon ; `confirmed`/`cancelled` restent décidés à la confirmation.
+- **Vérification « vrai redémarrage » OK :**
+  1. `Lasa 12000 solika` → `pending=true`, ligne visible dans `pending_operations` ;
+  2. serveur **arrêté puis relancé** ;
+  3. `Eny` → `transactionId=18`, `status=confirmed`, attente supprimée (`count = 0`).
+- **Vérifications OK :** `typecheck`, `lint`, `test` → **17 tests** (dont un test de persistance
+  à travers une nouvelle instance du service), `build`, puis script complet du Bureau.
+- **Appris :** un `UPSERT` (`ON CONFLICT (phone) DO UPDATE`) évite les doublons si l'utilisateur
+  envoie deux messages avant de confirmer : seule la dernière opération reste en attente.
+- **✅ Sprint 8 terminé.**

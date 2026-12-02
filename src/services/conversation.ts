@@ -42,6 +42,17 @@ export interface StatsReader {
   recent(phone: string, limit: number): Promise<RecentOperation[]>;
 }
 
+export interface PendingOperation {
+  operation: ParsedOperation;
+  rawText: string;
+}
+
+export interface PendingStore {
+  get(phone: string): Promise<PendingOperation | null>;
+  set(phone: string, pending: PendingOperation): Promise<void>;
+  delete(phone: string): Promise<void>;
+}
+
 const EMPTY_STATS: StatsReader = {
   async summary() {
     return { income: 0, expense: 0, balance: 0, currency: 'MGA', count: 0 };
@@ -50,6 +61,22 @@ const EMPTY_STATS: StatsReader = {
     return [];
   },
 };
+
+export class MemoryPendingStore implements PendingStore {
+  private readonly pending = new Map<string, PendingOperation>();
+
+  async get(phone: string): Promise<PendingOperation | null> {
+    return this.pending.get(phone) ?? null;
+  }
+
+  async set(phone: string, pending: PendingOperation): Promise<void> {
+    this.pending.set(phone, pending);
+  }
+
+  async delete(phone: string): Promise<void> {
+    this.pending.delete(phone);
+  }
+}
 
 function wordsOf(text: string): string[] {
   return (text.toLowerCase().match(/[a-zà-ÿ]+/g) ?? []).map((word) =>
@@ -90,11 +117,10 @@ function listReply(operations: RecentOperation[]): string {
 }
 
 export class ConversationService {
-  private readonly pending = new Map<string, ParsedOperation>();
-
   constructor(
     private readonly llm: LLMProvider,
     private readonly stats: StatsReader = EMPTY_STATS,
+    private readonly pending: PendingStore = new MemoryPendingStore(),
   ) {}
 
   async handleMessage(phone: string, text: string): Promise<ConversationResult> {
@@ -102,7 +128,7 @@ export class ConversationService {
     const words = wordsOf(trimmed);
     const isConfirm = words.some((word) => CONFIRM_WORDS.has(word));
     const isCancel = words.some((word) => CANCEL_WORDS.has(word));
-    const waiting = this.pending.get(phone);
+    const waiting = await this.pending.get(phone);
 
     const asksBalance = words.some((word) => BALANCE_WORDS.has(word));
     const asksList =
@@ -122,19 +148,24 @@ export class ConversationService {
     }
 
     if (waiting && (isConfirm || isCancel)) {
-      this.pending.delete(phone);
+      await this.pending.delete(phone);
       const status = isCancel ? 'cancelled' : 'confirmed';
 
       return {
         reply: isCancel
-          ? `Operation annulee : ${kindLabel(waiting.kind)} de ${waiting.amount} ${waiting.currency}.`
-          : `Operation enregistree : ${kindLabel(waiting.kind)} de ${waiting.amount} ${waiting.currency}.`,
-        action: { type: 'save', operation: waiting, status, rawText: trimmed },
+          ? `Operation annulee : ${kindLabel(waiting.operation.kind)} de ${waiting.operation.amount} ${waiting.operation.currency}.`
+          : `Operation enregistree : ${kindLabel(waiting.operation.kind)} de ${waiting.operation.amount} ${waiting.operation.currency}.`,
+        action: {
+          type: 'save',
+          operation: waiting.operation,
+          status,
+          rawText: waiting.rawText,
+        },
       };
     }
 
     const operation = await this.llm.parseOperation(trimmed);
-    this.pending.set(phone, operation);
+    await this.pending.set(phone, { operation, rawText: trimmed });
 
     return {
       reply: confirmationPrompt(operation),

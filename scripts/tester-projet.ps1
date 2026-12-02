@@ -57,6 +57,11 @@ function DbCount {
   return [int](($raw | Select-Object -First 1).Trim())
 }
 
+function PendingCount([string]$phone) {
+  $raw = & docker exec assistant-compta-db psql -U compta -d compta -t -A -c "SELECT count(*) FROM pending_operations WHERE phone='$phone';"
+  return [int](($raw | Select-Object -First 1).Trim())
+}
+
 Title "0. Prerequis"
 $db = docker compose ps
 Write-Host $db
@@ -68,7 +73,7 @@ if ($h.Code -eq "200") { Ok "serveur local /health = 200" } else { Att "serveur 
 $t = Call-Api "GET" "$TunnelUrl/health" $null
 if ($t.Code -eq "200") { Ok "tunnel /health = 200" } else { Att "tunnel /health = $($t.Code). Relance cloudflared tunnel --url http://localhost:3000" }
 
-Title "1. Tests automatises (Sprint 5, 6 et 7)"
+Title "1. Tests automatises (Sprint 5, 6, 7 et 8)"
 Run-Check "typecheck" "npm.cmd" @("run", "typecheck")
 Run-Check "lint" "npm.cmd" @("run", "lint")
 Run-Check "tests" "npm.cmd" @("test")
@@ -103,6 +108,11 @@ Write-Host "lignes en base apres le message = $after1"
 if ($after1 -ne $before) { throw "ERREUR: une ligne a ete ecrite avant confirmation" }
 Ok "aucune ecriture avant confirmation"
 
+$pending1 = PendingCount $phone
+Write-Host "attentes en base pour ce numero = $pending1"
+if ($pending1 -ne 1) { throw "ERREUR: l attente n est pas stockee dans PostgreSQL" }
+Ok "attente stockee dans PostgreSQL (table pending_operations)"
+
 $msg2 = Write-Json "msg2.json" @{ phone = $phone; text = "Eny"; messageId = "test-$phone-2" }
 $r2 = Call-Api "POST" "$base/webhooks/whapi" $msg2
 Write-Host "2) Eny            -> HTTP $($r2.Code)  $($r2.Body)"
@@ -110,6 +120,9 @@ if ($r2.Code -ne "200" -or $r2.Body -notmatch '"status":"confirmed"') { throw "l
 $after2 = DbCount
 if ($after2 -ne ($before + 1)) { throw "ERREUR: nombre de lignes incorrect apres confirmation" }
 Ok "confirmation Eny -> status confirmed, +1 ligne"
+
+if ((PendingCount $phone) -ne 0) { throw "ERREUR: l attente n a pas ete effacee apres confirmation" }
+Ok "attente effacee de PostgreSQL apres confirmation"
 
 $phone2 = "2613" + (Get-Random -Minimum 10000000 -Maximum 99999999)
 $msg3 = Write-Json "msg3.json" @{ phone = $phone2; text = "J'ai paye 5000 pour l'essence"; messageId = "test-$phone2-1" }
@@ -136,14 +149,34 @@ if ($rl.Code -ne "200" -or $rl.Body -notmatch 'carburant') {
 }
 Ok "solde et liste des operations fonctionnent"
 
-Title "6. Sprint 2b - webhook via le tunnel"
+Title "6. Sprint 8 - attente persistante en base (survit a un redemarrage)"
+$phone8 = "2613" + (Get-Random -Minimum 10000000 -Maximum 99999999)
+$msg8 = Write-Json "msg8.json" @{ phone = $phone8; text = "Lasa 9000 solika"; messageId = "test-$phone8-1" }
+$r8 = Call-Api "POST" "$base/webhooks/whapi" $msg8
+Write-Host "1) message        -> HTTP $($r8.Code)  $($r8.Body)"
+if ($r8.Code -ne "200" -or $r8.Body -notmatch '"pending":true') { throw "le message Sprint 8 a echoue" }
+if ((PendingCount $phone8) -ne 1) { throw "l attente Sprint 8 n est pas en base" }
+
+$stored = & docker exec assistant-compta-db psql -U compta -d compta -t -A -c "SELECT raw_text FROM pending_operations WHERE phone='$phone8';"
+Write-Host "attente en base    -> $(($stored | Select-Object -First 1).Trim())"
+if (($stored | Select-Object -First 1).Trim() -ne "Lasa 9000 solika") { throw "le texte de l attente est incorrect" }
+Ok "l attente est dans PostgreSQL, pas seulement en memoire"
+
+$msg9 = Write-Json "msg9.json" @{ phone = $phone8; text = "Eny"; messageId = "test-$phone8-2" }
+$r9 = Call-Api "POST" "$base/webhooks/whapi" $msg9
+Write-Host "2) Eny            -> HTTP $($r9.Code)  $($r9.Body)"
+if ($r9.Code -ne "200" -or $r9.Body -notmatch '"status":"confirmed"') { throw "la confirmation Sprint 8 a echoue" }
+if ((PendingCount $phone8) -ne 0) { throw "l attente Sprint 8 n a pas ete effacee" }
+Ok "apres Eny: operation enregistree et attente effacee en base"
+
+Title "7. Sprint 2b - webhook via le tunnel"
 $phone3 = "2613" + (Get-Random -Minimum 10000000 -Maximum 99999999)
 $msg5 = Write-Json "msg5.json" @{ phone = $phone3; text = "Lasa 3000 solika"; messageId = "test-tunnel-$phone3-1" }
 $rt = Call-Api "POST" "$TunnelUrl/webhooks/whapi" $msg5
 Write-Host "POST via tunnel   -> HTTP $($rt.Code)  $($rt.Body)"
 if ($rt.Code -eq "200") { Ok "le tunnel atteint le serveur" } else { Att "verifie le tunnel et la configuration Whapi" }
 
-Title "7. Base de donnees finale"
+Title "8. Base de donnees finale"
 & docker exec assistant-compta-db psql -U compta -d compta -c "SELECT t.id, u.phone, t.kind, t.amount, t.status FROM transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id;"
 
 Title "RESULTAT"
